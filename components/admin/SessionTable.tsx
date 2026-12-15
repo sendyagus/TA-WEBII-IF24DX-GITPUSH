@@ -22,8 +22,6 @@ export function SessionTable({
 }: {
   sessions: RecentSessionItem[];
 }) {
-  if (sessions.length === 0) return null;
-
   return (
     <div className="p-6 rounded-2xl bg-white border border-slate-200 space-y-4">
       <h3 className="font-bold text-base text-slate-900">Sesi Tes Terbaru</h3>
@@ -39,6 +37,13 @@ export function SessionTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 text-slate-700">
+            {sessions.length === 0 && (
+              <tr>
+                <td colSpan={5} className="py-6 px-3 text-center text-slate-500">
+                  Belum ada sesi latihan yang tercatat.
+                </td>
+              </tr>
+            )}
             {sessions.map((session) => (
               <tr key={session.id}>
                 <td className="py-2.5 px-3 font-semibold">

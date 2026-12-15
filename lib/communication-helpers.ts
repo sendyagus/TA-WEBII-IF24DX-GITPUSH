@@ -98,6 +98,20 @@ export function normalizeUnitsWithDefaults(apiUnits: Unit[]): Unit[] {
 }
 
 /**
+ * XP yang diberikan server saat lesson selesai: jumlah xpReward materi
+ * PUBLISHED lesson itu (student/data hanya mengirim materi PUBLISHED),
+ * dengan cadangan 10 XP bila tidak ada materi ber-XP. Cermin rumus di
+ * app/api/student/lesson-complete agar teks UI sama dengan XP aslinya.
+ */
+export function xpRewardLesson(lesson: Lesson): number {
+  const total = (lesson.materials ?? []).reduce(
+    (jumlah, materi) => jumlah + materi.xpReward,
+    0
+  );
+  return total > 0 ? total : 10;
+}
+
+/**
  * Mengekstrak daftar Lesson dari relasi Unit API ke format tampilan Roadmap.
  */
 export function mapUnitsToLessons(apiUnits: Unit[]): Lesson[] {

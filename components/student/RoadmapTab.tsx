@@ -2,6 +2,18 @@
 
 import { Check, Play } from "lucide-react";
 import type { Lesson, Unit } from "@/types";
+import { xpRewardLesson } from "@/lib/communication-helpers";
+
+const LABEL_TIPE_MATERI: Record<string, string> = {
+  VIDEO: "Video",
+  ARTIKEL: "Artikel",
+  KUIS: "Kuis",
+};
+
+function labelMateriLesson(lesson: Lesson): string {
+  const tipe = [...new Set((lesson.materials ?? []).map((m) => m.tipe))];
+  return tipe.map((t) => LABEL_TIPE_MATERI[t] ?? t).join(" + ");
+}
 
 interface RoadmapTabProps {
   units: Unit[];
@@ -28,16 +40,17 @@ export function RoadmapTab({
             Struktur Kurikulum Microlearning (PRD Bagian 8 &amp; 11)
           </span>
           <h2 className="text-xl sm:text-2xl font-bold text-slate-900 mt-1">
-            Roadmap Belajar Terstruktur (3 Unit x 5 Lesson)
+            Roadmap Belajar Terstruktur ({units.length} Unit • {lessons.length}{" "}
+            Lesson)
           </h2>
           <p className="text-xs text-slate-600 mt-1">
-            Setiap modul memadukan video interaktif (≤3m), bacaan ringkas
-            opsional, dan kuis pemahaman (syarat kelulusan ≥60%).
+            Setiap lesson berisi materi video, artikel, dan/atau kuis
+            pemahaman (syarat kelulusan kuis ≥60%).
           </p>
         </div>
 
         {/* Unit Selector Tabs */}
-        <div className="grid grid-cols-3 gap-3 pt-2">
+        <div className="grid gap-3 pt-2 sm:grid-cols-2 lg:grid-cols-3">
           {units.map((unit) => (
             <button
               key={unit.id}
@@ -99,8 +112,16 @@ export function RoadmapTab({
                   </div>
                   <p className="text-xs text-slate-500 mt-0.5">
                     {lesson.completed
-                      ? "Selesai (Kuis 100%)"
-                      : "Belum selesai • Video + Artikel + Kuis"}
+                      ? `Selesai${
+                          typeof lesson.quizScore === "number"
+                            ? ` (Kuis ${lesson.quizScore}%)`
+                            : ""
+                        }`
+                      : `Belum selesai${
+                          labelMateriLesson(lesson)
+                            ? ` • ${labelMateriLesson(lesson)}`
+                            : ""
+                        } • +${xpRewardLesson(lesson)} XP`}
                   </p>
                 </div>
               </div>

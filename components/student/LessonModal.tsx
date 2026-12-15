@@ -1,62 +1,174 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ArrowRight, CheckCircle2, Play, Volume2, X } from "lucide-react";
-import type { Lesson, LessonSubTab } from "@/types";
+import { useState } from "react";
+import {
+  ArrowRight,
+  CheckCircle2,
+  ExternalLink,
+  RotateCcw,
+  X,
+  XCircle,
+} from "lucide-react";
+import type { LearningMaterial, Lesson, LessonSubTab } from "@/types";
 import { useTampilApp } from "@/components/providers/TampilProvider";
+import { xpRewardLesson } from "@/lib/communication-helpers";
 
 interface LessonModalProps {
   lesson: Lesson | null;
+  /** Nomor urut unit lesson ini, untuk label header. */
+  unitUrutan?: number;
   subTab: LessonSubTab;
-  quizSelected: number | null;
-  quizSubmitted: boolean;
   onClose: () => void;
   onChangeSubTab: (tab: LessonSubTab) => void;
-  onSelectQuizOption: (index: number) => void;
-  onSubmitQuiz: () => void;
 }
 
-const QUIZ_OPTIONS = [
-  "0,3 hingga 1,0 detik (Jeda alami)",
-  "3 hingga 5 detik (Keheningan panjang)",
-  "Tidak boleh ada jeda sama sekali",
-  "Di atas 10 detik",
-];
+interface HasilKuis {
+  scoreKuis: number;
+  lulus: boolean;
+  jumlahBenar: number | null;
+  totalSoal: number;
+  xpDiberikan: number;
+}
+
+interface ResponsLessonComplete {
+  success?: boolean;
+  message?: string;
+  xpDiberikan?: number;
+  totalXp?: number;
+  data?: {
+    scoreKuis?: number | null;
+    lulus?: boolean | null;
+    jumlahBenar?: number | null;
+    totalSoal?: number;
+    xpDiberikan?: number;
+    totalXp?: number;
+    sudahSelesaiSebelumnya?: boolean;
+  } | null;
+}
+
+/** ID video YouTube dari URL watch/shorts/live/embed/youtu.be, bila ada. */
+function youtubeVideoId(contentUrl: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(contentUrl);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.replace(/^(www\.|m\.)/, "");
+  let id: string | null = null;
+  if (host === "youtu.be") {
+    id = url.pathname.split("/").filter(Boolean)[0] ?? null;
+  } else if (host === "youtube.com" || host === "youtube-nocookie.com") {
+    if (url.pathname === "/watch") {
+      id = url.searchParams.get("v");
+    } else {
+      const segmen = url.pathname.split("/").filter(Boolean);
+      if (["embed", "shorts", "live", "v"].includes(segmen[0])) {
+        id = segmen[1] ?? null;
+      }
+    }
+  }
+  return id && /^[A-Za-z0-9_-]{6,}$/.test(id) ? id : null;
+}
+
+function isFileVideo(contentUrl: string): boolean {
+  const path = contentUrl.split(/[?#]/)[0].toLowerCase();
+  return [".mp4", ".webm", ".ogg", ".ogv", ".mov", ".m4v"].some((ext) =>
+    path.endsWith(ext)
+  );
+}
+
+/** Hanya URL http(s) atau path relatif yang boleh dirender sebagai tautan/media. */
+function urlAman(contentUrl: string): boolean {
+  return /^https?:\/\//i.test(contentUrl) || contentUrl.startsWith("/");
+}
+
+function MateriVideo({ materi }: { materi: LearningMaterial }) {
+  const contentUrl = materi.contentUrl?.trim() ?? "";
+  const youtubeId = contentUrl ? youtubeVideoId(contentUrl) : null;
+
+  return (
+    <div className="space-y-2">
+      <h4 className="font-bold text-sm text-slate-900">{materi.judul}</h4>
+      {materi.deskripsi && (
+        <p className="text-xs text-slate-600">{materi.deskripsi}</p>
+      )}
+      {!contentUrl || !urlAman(contentUrl) ? (
+        <p className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-sm text-slate-600">
+          Video untuk materi ini belum tersedia.
+        </p>
+      ) : youtubeId ? (
+        <iframe
+          src={`https://www.youtube-nocookie.com/embed/${youtubeId}`}
+          title={materi.judul}
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allowFullScreen
+          className="aspect-video w-full rounded-2xl bg-slate-900"
+        />
+      ) : isFileVideo(contentUrl) ? (
+        <video
+          controls
+          preload="metadata"
+          src={contentUrl}
+          className="aspect-video w-full rounded-2xl bg-slate-900"
+        />
+      ) : (
+        <a
+          href={contentUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-700 hover:underline"
+        >
+          <ExternalLink className="w-4 h-4" />
+          <span>Buka video materi</span>
+        </a>
+      )}
+    </div>
+  );
+}
 
 export function LessonModal({
   lesson,
+  unitUrutan,
   subTab,
-  quizSelected,
-  quizSubmitted,
   onClose,
   onChangeSubTab,
-  onSelectQuizOption,
-  onSubmitQuiz,
 }: LessonModalProps) {
   const { refreshStudentData, showToast } = useTampilApp();
-  const [menyelesaikan, setMenyelesaikan] = useState(false);
-  const [sudahSelesai, setSudahSelesai] = useState(false);
-  const [pesanSelesai, setPesanSelesai] = useState<string | null>(null);
+  // State awal dari lesson saat modal dibuka; parent memberi key per lesson
+  // agar state kuis tidak terbawa antar-lesson.
+  const [mengirim, setMengirim] = useState(false);
+  const [sudahSelesai, setSudahSelesai] = useState(lesson?.completed ?? false);
+  const [pesanSelesai, setPesanSelesai] = useState<string | null>(
+    lesson?.completed
+      ? `Lesson ini sudah selesai${
+          typeof lesson.quizScore === "number"
+            ? ` dengan skor kuis ${lesson.quizScore}%`
+            : ""
+        }.`
+      : null
+  );
   const [pesanError, setPesanError] = useState<string | null>(null);
-
-  const lessonId = lesson?.id;
-  const lessonCompleted = lesson?.completed ?? false;
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- sinkronisasi/fetch awal yang disengaja
-    setMenyelesaikan(false);
-    setSudahSelesai(lessonCompleted);
-    setPesanSelesai(
-      lessonCompleted ? "Lesson ini sudah selesai." : null
-    );
-    setPesanError(null);
-  }, [lessonId, lessonCompleted]);
+  const [jawaban, setJawaban] = useState<Record<string, number>>({});
+  const [hasilKuis, setHasilKuis] = useState<HasilKuis | null>(null);
 
   if (!lesson) return null;
 
-  async function handleTandaiSelesai() {
-    if (!lesson || menyelesaikan || sudahSelesai) return;
-    setMenyelesaikan(true);
+  const materials = lesson.materials ?? [];
+  const materiVideo = materials.filter((m) => m.tipe === "VIDEO");
+  const materiArtikel = materials.filter((m) => m.tipe === "ARTIKEL");
+  const soalKuis = materials
+    .filter((m) => m.tipe === "KUIS")
+    .flatMap((m) => m.quizQuestions ?? []);
+  const punyaKuis = soalKuis.length > 0;
+  const semuaTerjawab = soalKuis.every((soal) => soal.id in jawaban);
+  const xpLesson = xpRewardLesson(lesson);
+
+  async function kirimKeServer(
+    quizAnswers?: { questionId: string; jawaban: number }[]
+  ) {
+    if (!lesson || mengirim) return;
+    setMengirim(true);
     setPesanError(null);
     try {
       const res = await fetch("/api/student/lesson-complete", {
@@ -64,28 +176,42 @@ export function LessonModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           lessonId: lesson.id,
-          ...(typeof lesson.quizScore === "number"
-            ? { scoreKuis: lesson.quizScore }
-            : {}),
+          ...(quizAnswers ? { quizAnswers } : {}),
         }),
       });
-      const json = (await res.json().catch(() => null)) as {
-        success?: boolean;
-        message?: string;
-        xpDiberikan?: number;
-        totalXp?: number;
-        data?: { xpDiberikan?: number; totalXp?: number };
-      } | null;
+      const json = (await res
+        .json()
+        .catch(() => null)) as ResponsLessonComplete | null;
 
       if (!res.ok || !json?.success) {
         setPesanError(
-          json?.message || "Gagal menandai lesson selesai. Silakan coba lagi."
+          json?.message || "Gagal menyimpan hasil. Silakan coba lagi."
         );
         return;
       }
 
       const xpDiberikan = json.data?.xpDiberikan ?? json.xpDiberikan ?? 0;
       const totalXp = json.data?.totalXp ?? json.totalXp;
+
+      if (quizAnswers && typeof json.data?.scoreKuis === "number") {
+        setHasilKuis({
+          scoreKuis: json.data.scoreKuis,
+          lulus: json.data.lulus === true,
+          jumlahBenar: json.data.jumlahBenar ?? null,
+          totalSoal: json.data.totalSoal ?? soalKuis.length,
+          xpDiberikan,
+        });
+      }
+
+      if (json.data?.lulus === false) {
+        // Belum lulus: lesson belum selesai, XP belum diberikan.
+        showToast(
+          `Skor kuis ${json.data.scoreKuis}%. Belum lulus, silakan coba lagi.`
+        );
+        await refreshStudentData();
+        return;
+      }
+
       setSudahSelesai(true);
       setPesanSelesai(
         xpDiberikan > 0
@@ -103,8 +229,24 @@ export function LessonModal({
     } catch {
       setPesanError("Tidak dapat terhubung ke server. Silakan coba lagi.");
     } finally {
-      setMenyelesaikan(false);
+      setMengirim(false);
     }
+  }
+
+  function handleKirimKuis() {
+    if (!semuaTerjawab) return;
+    void kirimKeServer(
+      soalKuis.map((soal) => ({
+        questionId: soal.id,
+        jawaban: jawaban[soal.id],
+      }))
+    );
+  }
+
+  function handleCobaLagi() {
+    setJawaban({});
+    setHasilKuis(null);
+    setPesanError(null);
   }
 
   return (
@@ -113,13 +255,16 @@ export function LessonModal({
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700">
-              Unit {lesson.unitId.replace("u", "")} • Lesson {lesson.urutan}
+              {typeof unitUrutan === "number"
+                ? `Unit ${unitUrutan} • Lesson ${lesson.urutan}`
+                : `Lesson ${lesson.urutan}`}
             </span>
             <h2 className="text-xl font-bold text-slate-900 mt-2">
               {lesson.judul}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Target Aspek CI: {lesson.targetAspek}
+              {!sudahSelesai && ` • Selesai: +${xpLesson} XP`}
             </p>
           </div>
           <button
@@ -140,7 +285,7 @@ export function LessonModal({
                 : "text-slate-600"
             }`}
           >
-            1. Video Wajib (≤3m)
+            1. Video
           </button>
           <button
             onClick={() => onChangeSubTab("article")}
@@ -150,7 +295,7 @@ export function LessonModal({
                 : "text-slate-600"
             }`}
           >
-            2. Artikel (+5 XP)
+            2. Artikel
           </button>
           <button
             onClick={() => onChangeSubTab("quiz")}
@@ -160,35 +305,22 @@ export function LessonModal({
                 : "text-slate-600"
             }`}
           >
-            3. Kuis (Lulus ≥60%)
+            3. Kuis{punyaKuis ? " (Lulus ≥60%)" : ""}
           </button>
         </div>
 
-        {/* Sub-view: Video */}
+        {/* Sub-view: Video dari materi VIDEO lesson ini */}
         {subTab === "video" && (
           <div className="space-y-4">
-            <div className="aspect-video rounded-2xl bg-slate-900 text-white p-6 flex flex-col justify-between relative overflow-hidden">
-              <div className="flex items-center justify-between text-xs text-slate-300">
-                <span className="flex items-center gap-1.5">
-                  <Volume2 className="w-4 h-4 text-cyan-400" /> Audio Stereo
-                </span>
-                <span className="px-2 py-0.5 rounded bg-white/20 font-mono text-[10px]">
-                  HD 1080p
-                </span>
-              </div>
-              <div className="flex flex-col items-center justify-center my-auto">
-                <div className="w-16 h-16 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center cursor-pointer hover:scale-105 transition">
-                  <Play className="w-7 h-7 fill-white text-white ml-1" />
-                </div>
-                <p className="text-xs text-slate-300 mt-3 font-medium">
-                  Klik untuk memutar materi video (02:45)
-                </p>
-              </div>
-              <div className="p-2.5 rounded-xl bg-slate-800/80 backdrop-blur text-center text-xs text-slate-200">
-                &quot;Jeda 0,5 hingga 1 detik memberi waktu otak menyusun kalimat
-                tanpa filler words...&quot;
-              </div>
-            </div>
+            {materiVideo.length === 0 ? (
+              <p className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-sm text-slate-600">
+                Lesson ini tidak memiliki materi video.
+              </p>
+            ) : (
+              materiVideo.map((materi) => (
+                <MateriVideo key={materi.id} materi={materi} />
+              ))
+            )}
             <div className="flex justify-end">
               <button
                 onClick={() => onChangeSubTab("article")}
@@ -201,81 +333,142 @@ export function LessonModal({
           </div>
         )}
 
-        {/* Sub-view: Artikel */}
+        {/* Sub-view: Artikel dari materi ARTIKEL lesson ini */}
         {subTab === "article" && (
           <div className="space-y-4">
-            <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-sm text-slate-800 leading-relaxed">
-              <h4 className="font-bold text-base text-slate-900">
-                Ringkasan Konsep &amp; Penerapan:
-              </h4>
-              <p>{lesson.artikel}</p>
-              <p className="text-xs text-slate-600">
-                Tips Praktis: Saat berbicara dalam forum, letakkan tangan di
-                atas meja secara rileks dan tarik napas halus melalui hidung
-                saat berpindah ke poin kalimat berikutnya.
+            {materiArtikel.length === 0 ? (
+              <p className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-sm text-slate-600">
+                Lesson ini tidak memiliki materi artikel.
               </p>
-            </div>
+            ) : (
+              materiArtikel.map((materi) => (
+                <div
+                  key={materi.id}
+                  className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-sm text-slate-800 leading-relaxed"
+                >
+                  <h4 className="font-bold text-base text-slate-900">
+                    {materi.judul}
+                  </h4>
+                  {materi.deskripsi && (
+                    <p className="text-xs text-slate-600">{materi.deskripsi}</p>
+                  )}
+                  {materi.isiArtikel?.trim() ? (
+                    <div className="whitespace-pre-line">{materi.isiArtikel}</div>
+                  ) : (
+                    <p className="text-slate-600">
+                      Isi artikel untuk materi ini belum tersedia.
+                    </p>
+                  )}
+                </div>
+              ))
+            )}
             <div className="flex justify-end">
               <button
                 onClick={() => onChangeSubTab("quiz")}
                 className="btn-primary-tampil text-xs"
               >
-                <span>Lanjut ke Kuis Pemahaman</span>
+                <span>
+                  {punyaKuis ? "Lanjut ke Kuis Pemahaman" : "Lanjut ke Kuis"}
+                </span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
         )}
 
-        {/* Sub-view: Kuis */}
+        {/* Sub-view: Kuis dari soal materi KUIS lesson ini, dinilai server */}
         {subTab === "quiz" && (
           <div className="space-y-4">
-            <div className="p-5 rounded-2xl bg-white border border-slate-200 space-y-4">
-              <h4 className="font-bold text-sm text-slate-900">
-                Pertanyaan 1 dari 1: Berapa durasi jeda alami yang efektif
-                dalam komunikasi santai?
-              </h4>
-
-              <div className="space-y-2">
-                {QUIZ_OPTIONS.map((opt, idx) => (
+            {!punyaKuis ? (
+              <p className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-sm text-slate-600">
+                Lesson ini tidak memiliki kuis. Anda dapat langsung menandai
+                lesson selesai di bawah.
+              </p>
+            ) : (
+              <>
+                {soalKuis.map((soal, soalIdx) => (
                   <div
-                    key={idx}
-                    onClick={() => {
-                      if (!quizSubmitted) onSelectQuizOption(idx);
-                    }}
-                    className={`p-3.5 rounded-xl border text-xs sm:text-sm cursor-pointer transition ${
-                      quizSelected === idx
-                        ? "bg-indigo-50 border-indigo-500 font-semibold text-indigo-900 ring-2 ring-indigo-500/20"
-                        : "bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-700"
-                    }`}
+                    key={soal.id}
+                    className="p-5 rounded-2xl bg-white border border-slate-200 space-y-4"
                   >
-                    {opt}
+                    <h4 className="font-bold text-sm text-slate-900">
+                      Pertanyaan {soalIdx + 1} dari {soalKuis.length}:{" "}
+                      {soal.pertanyaan}
+                    </h4>
+                    <div className="space-y-2">
+                      {soal.opsi.map((opsi, opsiIdx) => (
+                        <button
+                          key={opsiIdx}
+                          type="button"
+                          disabled={hasilKuis !== null || mengirim}
+                          aria-pressed={jawaban[soal.id] === opsiIdx}
+                          onClick={() =>
+                            setJawaban((prev) => ({
+                              ...prev,
+                              [soal.id]: opsiIdx,
+                            }))
+                          }
+                          className={`block w-full text-left p-3.5 rounded-xl border text-xs sm:text-sm transition ${
+                            jawaban[soal.id] === opsiIdx
+                              ? "bg-indigo-50 border-indigo-500 font-semibold text-indigo-900 ring-2 ring-indigo-500/20"
+                              : "bg-slate-50 border-slate-200 hover:bg-slate-100 text-slate-700"
+                          }`}
+                        >
+                          {opsi}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 ))}
-              </div>
 
-              {!quizSubmitted ? (
-                <button
-                  onClick={onSubmitQuiz}
-                  disabled={quizSelected === null}
-                  className="btn-primary-tampil w-full text-xs sm:text-sm mt-2"
-                >
-                  Kirim Jawaban Kuis
-                </button>
-              ) : (
-                <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-emerald-800 flex items-center justify-between">
-                  <span className="font-semibold">
-                    Selamat! Anda lulus modul ini dengan nilai 100%.
-                  </span>
+                {hasilKuis === null ? (
                   <button
-                    onClick={onClose}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold text-xs"
+                    onClick={handleKirimKuis}
+                    disabled={!semuaTerjawab || mengirim}
+                    className="btn-primary-tampil w-full text-xs sm:text-sm"
                   >
-                    Selesai
+                    {mengirim
+                      ? "Menilai jawaban..."
+                      : semuaTerjawab
+                        ? "Kirim Jawaban Kuis"
+                        : `Jawab semua soal (${Object.keys(jawaban).length}/${soalKuis.length} terjawab)`}
                   </button>
-                </div>
-              )}
-            </div>
+                ) : hasilKuis.lulus ? (
+                  <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-emerald-800 flex items-center justify-between gap-3">
+                    <span className="font-semibold flex items-center gap-2">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      Lulus! Skor kuis Anda {hasilKuis.scoreKuis}%
+                      {hasilKuis.jumlahBenar !== null &&
+                        ` (${hasilKuis.jumlahBenar} dari ${hasilKuis.totalSoal} benar)`}
+                      .
+                    </span>
+                    <button
+                      onClick={onClose}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold text-xs shrink-0"
+                    >
+                      Selesai
+                    </button>
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs sm:text-sm text-rose-800 flex items-center justify-between gap-3">
+                    <span className="font-semibold flex items-center gap-2">
+                      <XCircle className="w-4 h-4 shrink-0" />
+                      Belum lulus. Skor kuis Anda {hasilKuis.scoreKuis}%
+                      {hasilKuis.jumlahBenar !== null &&
+                        ` (${hasilKuis.jumlahBenar} dari ${hasilKuis.totalSoal} benar)`}
+                      . Syarat lulus minimal 60%.
+                    </span>
+                    <button
+                      onClick={handleCobaLagi}
+                      className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold text-xs shrink-0 flex items-center gap-1.5"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      Coba Lagi
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         )}
 
@@ -292,22 +485,38 @@ export function LessonModal({
               {pesanError}
             </p>
           )}
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={handleTandaiSelesai}
-              disabled={menyelesaikan || sudahSelesai}
-              className="btn-primary-tampil text-xs sm:text-sm"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>
-                {menyelesaikan
-                  ? "Menyimpan..."
-                  : sudahSelesai
-                    ? "Sudah selesai"
-                    : "Tandai selesai"}
-              </span>
-            </button>
+          <div className="flex items-center justify-end gap-3">
+            {punyaKuis && !sudahSelesai && (
+              <p className="text-xs text-slate-500">
+                Lesson ditandai selesai setelah kuis lulus (skor ≥60%).
+              </p>
+            )}
+            {punyaKuis && !sudahSelesai ? (
+              <button
+                type="button"
+                onClick={() => onChangeSubTab("quiz")}
+                className="btn-primary-tampil text-xs sm:text-sm shrink-0"
+              >
+                <span>Kerjakan Kuis</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void kirimKeServer()}
+                disabled={mengirim || sudahSelesai}
+                className="btn-primary-tampil text-xs sm:text-sm shrink-0"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>
+                  {mengirim
+                    ? "Menyimpan..."
+                    : sudahSelesai
+                      ? "Sudah selesai"
+                      : `Tandai selesai (+${xpLesson} XP)`}
+                </span>
+              </button>
+            )}
           </div>
         </div>
       </div>

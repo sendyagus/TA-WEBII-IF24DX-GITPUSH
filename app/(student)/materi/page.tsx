@@ -7,41 +7,29 @@ import { RoadmapTab } from "@/components/student/RoadmapTab";
 import { LessonModal } from "@/components/student/LessonModal";
 
 export default function MateriPage() {
-  const { units, lessons, setLessons, setUser, showToast } = useTampilApp();
+  const { units, lessons } = useTampilApp();
 
-  const [selectedUnitId, setSelectedUnitId] = useState<string>("u2");
-  const [activeLessonModal, setActiveLessonModal] = useState<Lesson | null>(
-    null
-  );
+  // Null berarti belum dipilih pengguna: unit terpilih adalah unit pertama
+  // dari data server, bukan ID hardcoded.
+  const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
+  const [activeLessonId, setActiveLessonId] = useState<string | null>(null);
   const [lessonSubTab, setLessonSubTab] = useState<LessonSubTab>("video");
-  const [quizSelected, setQuizSelected] = useState<number | null>(null);
-  const [quizSubmitted, setQuizSubmitted] = useState<boolean>(false);
+
+  const effectiveUnitId =
+    units.find((unit) => unit.id === selectedUnitId)?.id ??
+    units[0]?.id ??
+    "";
+  // Ambil lesson aktif dari data terbaru agar status selesai/skor kuis
+  // ikut terbarui setelah refreshStudentData.
+  const activeLesson =
+    lessons.find((lesson) => lesson.id === activeLessonId) ?? null;
+  const activeUnitUrutan = units.find(
+    (unit) => unit.id === activeLesson?.unitId
+  )?.urutan;
 
   const handleOpenLesson = (lesson: Lesson) => {
-    setActiveLessonModal(lesson);
+    setActiveLessonId(lesson.id);
     setLessonSubTab("video");
-    setQuizSelected(null);
-    setQuizSubmitted(false);
-  };
-
-  const handleCompleteLessonQuiz = () => {
-    if (quizSelected === null) return;
-    setQuizSubmitted(true);
-    if (quizSelected === 0) {
-      showToast("🎉 Jawaban benar! Kuis lulus 100% (+15 XP)");
-      setUser((prev) => ({ ...prev, xp: prev.xp + 15 }));
-      if (activeLessonModal) {
-        setLessons((prev) =>
-          prev.map((l) =>
-            l.id === activeLessonModal.id
-              ? { ...l, completed: true, quizScore: 100 }
-              : l
-          )
-        );
-      }
-    } else {
-      showToast("Jawaban belum tepat. Pelajari kembali ringkasan materi.");
-    }
   };
 
   return (
@@ -49,19 +37,17 @@ export default function MateriPage() {
       <RoadmapTab
         units={units}
         lessons={lessons}
-        selectedUnitId={selectedUnitId}
+        selectedUnitId={effectiveUnitId}
         onSelectUnit={setSelectedUnitId}
         onOpenLesson={handleOpenLesson}
       />
       <LessonModal
-        lesson={activeLessonModal}
+        key={activeLesson?.id ?? "tertutup"}
+        lesson={activeLesson}
+        unitUrutan={activeUnitUrutan}
         subTab={lessonSubTab}
-        quizSelected={quizSelected}
-        quizSubmitted={quizSubmitted}
-        onClose={() => setActiveLessonModal(null)}
+        onClose={() => setActiveLessonId(null)}
         onChangeSubTab={setLessonSubTab}
-        onSelectQuizOption={setQuizSelected}
-        onSubmitQuiz={handleCompleteLessonQuiz}
       />
     </>
   );

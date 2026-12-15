@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import type { RecentSessionItem } from "@/types";
 
 function formatWaktuWib(value: Date | string): string {
@@ -22,9 +25,27 @@ export function SessionTable({
 }: {
   sessions: RecentSessionItem[];
 }) {
+  const [cari, setCari] = useState("");
+  const kata = cari.trim().toLowerCase();
+  const tampil = kata
+    ? sessions.filter(
+        (session) =>
+          (session.user?.nama ?? "").toLowerCase().includes(kata) ||
+          (session.caseStudy?.judul ?? "").toLowerCase().includes(kata)
+      )
+    : sessions;
   return (
     <div className="p-6 rounded-2xl bg-white border border-slate-200 space-y-4">
-      <h3 className="font-bold text-base text-slate-900">Sesi Tes Terbaru</h3>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="font-bold text-base text-slate-900">Sesi Tes Terbaru</h3>
+        <input
+          type="search"
+          value={cari}
+          onChange={(e) => setCari(e.target.value)}
+          placeholder="Cari mahasiswa / kasus..."
+          className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 outline-none transition focus:border-[#4F46E5] focus:ring-2 focus:ring-[#4F46E5]/25"
+        />
+      </div>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs border-collapse">
           <thead>
@@ -37,14 +58,16 @@ export function SessionTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 text-slate-700">
-            {sessions.length === 0 && (
+            {tampil.length === 0 && (
               <tr>
                 <td colSpan={5} className="py-6 px-3 text-center text-slate-500">
-                  Belum ada sesi latihan yang tercatat.
+                  {sessions.length === 0
+                    ? "Belum ada sesi latihan yang tercatat."
+                    : "Tidak ada sesi yang cocok dengan pencarian."}
                 </td>
               </tr>
             )}
-            {sessions.map((session) => (
+            {tampil.map((session) => (
               <tr key={session.id}>
                 <td className="py-2.5 px-3 font-semibold">
                   {session.user?.nama ?? "Pengguna"}

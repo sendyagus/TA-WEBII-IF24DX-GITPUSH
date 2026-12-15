@@ -651,7 +651,7 @@ export function AdminDashboard({
         )}
 
         {/* KPI Cards (ringkasan/overview) */}
-        <AdminStats stats={stats} materialsCount={materials.length} />
+        <AdminStats stats={stats} materialsCount={materials.length} isLoading={isLoading} />
 
         {/* ============================ UNIT ============================ */}
         <div className="p-6 rounded-2xl bg-white border border-slate-200 space-y-4">

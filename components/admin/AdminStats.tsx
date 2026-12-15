@@ -5,10 +5,29 @@ import type { AdminStats as AdminStatsData } from "@/types";
 export function AdminStats({
   stats,
   materialsCount,
+  isLoading = false,
 }: {
   stats?: AdminStatsData & { totalMaterials?: number };
   materialsCount: number;
+  isLoading?: boolean;
 }) {
+  if (isLoading && !stats) {
+    return (
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4" aria-busy="true">
+        {[0, 1, 2, 3].map((i) => (
+          <div
+            key={i}
+            className="p-4 rounded-2xl bg-white border border-slate-200 space-y-2"
+          >
+            <div className="h-3 w-24 rounded bg-slate-200 animate-pulse" />
+            <div className="h-7 w-14 rounded bg-slate-200 animate-pulse" />
+            <div className="h-3 w-20 rounded bg-slate-100 animate-pulse" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
       <div className="p-4 rounded-2xl bg-white border border-slate-200 border-t-4 border-t-[#4F46E5]">

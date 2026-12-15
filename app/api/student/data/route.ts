@@ -14,6 +14,7 @@ import {
   normalizeStringArray,
 } from "@/lib/api-normalizers";
 import { getSessionUser } from "@/lib/auth";
+import { ambilAtauBuatKuotaHarian, periodeKuotaSekarang } from "@/lib/quota";
 
 export async function GET(req: NextRequest) {
   const requestPath = req.nextUrl.pathname;
@@ -42,6 +43,7 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    const periode = periodeKuotaSekarang();
     // Pengguna dari sesi login, tanpa mengekspos passwordHash
     const user: PublicUser | null = await prisma.user.findUnique({
       where: { id: sessionUser.id },
@@ -58,7 +60,9 @@ export async function GET(req: NextRequest) {
         deletedAt: true,
         stats: true,
         quotas: {
-          orderBy: { periode: "desc" },
+          // Hanya kuota periode berjalan (reset 01.00 WIB); baris periode
+          // sebelumnya tidak boleh ditampilkan seolah masih berlaku.
+          where: { periode },
           take: 1,
         },
         consents: true,
@@ -75,6 +79,12 @@ export async function GET(req: NextRequest) {
         data: null,
       };
       return NextResponse.json(unauthorizedResponse, { status: 401 });
+    }
+
+    // Periode baru yang belum punya baris kuota berarti kuota penuh;
+    // buat barisnya agar respons selalu membawa kuota periode berjalan.
+    if (!user.quotas || user.quotas.length === 0) {
+      user.quotas = [await ambilAtauBuatKuotaHarian(user.id, periode)];
     }
 
     const rawUnits = await prisma.unit.findMany({

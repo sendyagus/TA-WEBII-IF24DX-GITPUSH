@@ -47,12 +47,15 @@ export function mapStudentDataToUserProfile(
   fallback: UserProfileState
 ): UserProfileState {
   const latestQuota = publicUser.quotas?.[0];
-  const sessionsMax = latestQuota?.sesiHarianMaks ?? fallback.sessionsMax;
+  // Tanpa baris kuota periode berjalan, kuota masih penuh (5 sesi,
+  // 3 feedback AI) — sama seperti batas baku di lib/quota.ts. Konstanta
+  // tidak diimpor dari sana karena modul itu menarik Prisma ke bundle client.
+  const sessionsMax = latestQuota?.sesiHarianMaks ?? 5;
   const sessionsLeft = Math.max(
     0,
     sessionsMax - (latestQuota?.sesiHarianPakai ?? 0)
   );
-  const aiMax = latestQuota?.kuotaFeedbackDasar ?? fallback.aiMax;
+  const aiMax = latestQuota?.kuotaFeedbackDasar ?? 3;
   const aiLeft = Math.max(0, aiMax - (latestQuota?.kuotaFeedbackPakai ?? 0));
 
   const consentMap = new Map(

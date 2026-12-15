@@ -74,7 +74,7 @@ export async function GET(req: NextRequest) {
     }));
 
     const rawRecentSessions = await prisma.testSession.findMany({
-      take: 5,
+      take: 10,
       orderBy: { createdAt: "desc" },
       include: {
         user: { select: { nama: true, email: true } },

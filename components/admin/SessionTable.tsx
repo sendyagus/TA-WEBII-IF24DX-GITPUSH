@@ -1,5 +1,20 @@
 import type { RecentSessionItem } from "@/types";
 
+function formatWaktuWib(value: Date | string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return (
+    new Intl.DateTimeFormat("id-ID", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "Asia/Jakarta",
+    }).format(date) + " WIB"
+  );
+}
+
 // Tabel monitoring sesi latihan terbaru di dashboard admin.
 // Data berasal dari GET /api/admin/data (field recentSessions).
 export function SessionTable({
@@ -20,6 +35,7 @@ export function SessionTable({
               <th className="py-2.5 px-3">Kasus Studi</th>
               <th className="py-2.5 px-3">Skor CI</th>
               <th className="py-2.5 px-3">Kategori</th>
+              <th className="py-2.5 px-3">Waktu</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -36,6 +52,9 @@ export function SessionTable({
                 </td>
                 <td className="py-2.5 px-3">
                   {session.result?.kategori ?? "-"}
+                </td>
+                <td className="py-2.5 px-3 whitespace-nowrap">
+                  {formatWaktuWib(session.createdAt)}
                 </td>
               </tr>
             ))}

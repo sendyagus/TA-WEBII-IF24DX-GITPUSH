@@ -45,7 +45,12 @@ export function SessionTable({
   return (
     <div className="p-6 rounded-2xl bg-white border border-slate-200 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="font-bold text-base text-slate-900">Sesi Tes Terbaru</h3>
+        <div>
+          <h3 className="font-bold text-base text-slate-900">Sesi Tes Terbaru</h3>
+          <p className="text-[11px] text-slate-500 mt-0.5">
+            {tampil.length} dari {sessions.length} sesi terakhir mahasiswa
+          </p>
+        </div>
         <input
           type="search"
           value={cari}

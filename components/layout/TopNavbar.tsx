@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { UserCog } from "lucide-react";
 
 interface TopNavbarProps {
@@ -8,6 +9,10 @@ interface TopNavbarProps {
 }
 
 export function TopNavbar({ onLoginClick }: TopNavbarProps) {
+  const pathname = usePathname();
+
+  if (pathname === "/") return null;
+
   return (
     <header className="sticky top-0 z-40 bg-slate-900 text-white border-b border-slate-800 shadow-md">
       <div className="max-w-none px-6 h-14 flex items-center justify-between gap-3">

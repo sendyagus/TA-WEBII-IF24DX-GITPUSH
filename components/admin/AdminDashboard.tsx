@@ -13,8 +13,9 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { AdminStats } from "./AdminStats";
 import type {
-  AdminStats,
+  AdminStats as AdminStatsData,
   CaseStudy,
   LearningMaterial,
   Lesson,
@@ -28,7 +29,7 @@ import type {
 
 interface AdminDataExtended {
   admin?: { id: string; nama: string; email: string; role: string };
-  stats: AdminStats & { totalMaterials?: number };
+  stats: AdminStatsData & { totalMaterials?: number };
   units: Unit[];
   lessons: Lesson[];
   materials: LearningMaterial[];
@@ -649,48 +650,7 @@ export function AdminDashboard({
         )}
 
         {/* KPI Cards (ringkasan/overview) */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
-            <span className="text-xs text-slate-500 font-medium">
-              Total Mahasiswa
-            </span>
-            <h3 className="text-2xl font-black text-slate-900 mt-1">
-              {stats?.totalUsers ?? "-"}
-            </h3>
-          </div>
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
-            <span className="text-xs text-slate-500 font-medium">
-              Total Sesi Latihan
-            </span>
-            <h3 className="text-2xl font-black text-slate-900 mt-1">
-              {stats?.totalSessions ?? "-"}
-            </h3>
-          </div>
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
-            <span className="text-xs text-slate-500 font-medium">
-              Modul Pembelajaran
-            </span>
-            <h3 className="text-2xl font-black text-slate-900 mt-1">
-              {stats ? `${stats.totalLessons} Lesson` : "-"}
-            </h3>
-            <span className="text-[10px] text-purple-600 font-bold">
-              {stats
-                ? `${stats.totalUnits} Unit · ${stats.totalMaterials ?? materials.length} Materi`
-                : ""}
-            </span>
-          </div>
-          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200">
-            <span className="text-xs text-slate-500 font-medium">
-              Bank Studi Kasus
-            </span>
-            <h3 className="text-2xl font-black text-slate-900 mt-1">
-              {stats?.totalCases ?? "-"}
-            </h3>
-            <span className="text-[10px] text-cyan-600 font-bold">
-              Retensi audio 30 hari
-            </span>
-          </div>
-        </div>
+        <AdminStats stats={stats} materialsCount={materials.length} />
 
         {/* ============================ UNIT ============================ */}
         <div className="p-6 rounded-2xl bg-white border border-slate-200 space-y-4">

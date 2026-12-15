@@ -302,14 +302,21 @@ export function AdminDashboard({
   async function handleLogout() {
     setBusy("logout");
     try {
-      await fetch("/api/admin/auth/logout", { method: "POST" });
+      const res = await fetch("/api/admin/auth/logout", { method: "POST" });
+      if (!res.ok) {
+        throw new Error("Logout gagal.");
+      }
     } catch {
-      // Tetap arahkan ke login; sesi di server mungkin sudah berakhir.
-    } finally {
+      setNotice({
+        ok: false,
+        text: "Gagal keluar. Kamu masih masuk sebagai admin; periksa koneksi lalu coba lagi.",
+      });
       setBusy(null);
-      router.push("/login");
-      router.refresh();
+      return;
     }
+    setBusy(null);
+    router.push("/login");
+    router.refresh();
   }
 
   /** Kirim mutasi CRUD; kembalikan true bila berhasil (data dimuat ulang). */

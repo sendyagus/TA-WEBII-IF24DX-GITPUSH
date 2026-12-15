@@ -25,17 +25,38 @@ interface SessionPayload {
   exp: number;
 }
 
+let devSecretWarningShown = false;
+
 function getSessionSecret(): string {
   const secret = process.env.SESSION_SECRET;
+  if (process.env.NODE_ENV === "production") {
+    if (!secret || secret.length < 32) {
+      throw new Error(
+        "SESSION_SECRET wajib diatur dan minimal 32 karakter di production. Tambahkan SESSION_SECRET yang panjang dan acak ke environment variables server."
+      );
+    }
+    return secret;
+  }
   if (secret) {
     return secret;
   }
-  if (process.env.NODE_ENV === "production") {
-    throw new Error(
-      "SESSION_SECRET wajib diatur di production. Tambahkan SESSION_SECRET ke environment variables server."
+  // Fallback development hanya bila env benar-benar kosong.
+  if (!devSecretWarningShown) {
+    devSecretWarningShown = true;
+    console.warn(
+      "SESSION_SECRET kosong: memakai secret khusus development. Atur SESSION_SECRET (minimal 32 karakter) sebelum production."
     );
   }
   return DEV_ONLY_SECRET;
+}
+
+/**
+ * Validasi konfigurasi SESSION_SECRET tanpa membuat sesi. Dipanggil
+ * sebelum operasi yang tidak boleh terlanjur tersimpan (mis. transaksi
+ * register) agar kegagalan konfigurasi tidak meninggalkan data yatim.
+ */
+export function assertSessionSecretConfigured(): void {
+  getSessionSecret();
 }
 
 function signPayload(payload: SessionPayload): string {
@@ -169,7 +190,7 @@ export async function getSessionAdmin(): Promise<AdminUser | null> {
     return null;
   }
   const admin = await prisma.adminUser.findUnique({ where: { id: adminId } });
-  if (!admin || admin.status !== "active") {
+  if (!admin || admin.status !== "active" || admin.role !== "admin") {
     return null;
   }
   return admin;

@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { hashPassword } from "@/lib/password";
-import { setUserSessionCookie } from "@/lib/auth";
+import {
+  assertSessionSecretConfigured,
+  clearAdminSessionCookie,
+  setUserSessionCookie,
+} from "@/lib/auth";
 
 const STATUS_PENGGUNA_VALID = [
   "Mahasiswa",
@@ -60,15 +64,22 @@ export async function POST(req: NextRequest) {
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return errorResponse("Alamat email tidak valid.", 400);
   }
-  if (password.length < 8) {
-    return errorResponse("Kata sandi minimal 8 karakter.", 400);
+  if (password.length < 8 || password.length > 128) {
+    return errorResponse("Kata sandi harus 8 sampai 128 karakter.", 400);
   }
   if (typeof tahunLahir !== "number" || !Number.isInteger(tahunLahir)) {
     return errorResponse("Tahun lahir harus berupa bilangan bulat.", 400);
   }
-  if (tahunBerjalanWib() - tahunLahir < 18) {
+  const tahunBerjalan = tahunBerjalanWib();
+  if (tahunBerjalan - tahunLahir < 18) {
     return errorResponse(
       "TAMPIL hanya untuk pengguna berusia 18 tahun ke atas, sehingga pendaftaran tidak dapat dilanjutkan dan data kamu tidak disimpan.",
+      400
+    );
+  }
+  if (tahunLahir < tahunBerjalan - 100) {
+    return errorResponse(
+      "Tahun lahir tidak valid. Periksa kembali tahun lahir kamu.",
       400
     );
   }
@@ -120,11 +131,21 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const existing = await prisma.user.findUnique({
-      where: { email },
-      select: { id: true },
-    });
-    if (existing) {
+    // Validasi SESSION_SECRET sebelum transaksi agar akun tidak tercipta
+    // lalu permintaan gagal 500 saat cookie sesi dibuat.
+    assertSessionSecretConfigured();
+
+    const [existing, existingAdmin] = await Promise.all([
+      prisma.user.findUnique({
+        where: { email },
+        select: { id: true },
+      }),
+      prisma.adminUser.findUnique({
+        where: { email },
+        select: { id: true },
+      }),
+    ]);
+    if (existing || existingAdmin) {
       return errorResponse(
         "Email ini sudah terdaftar. Silakan masuk dengan akun tersebut.",
         409
@@ -188,6 +209,7 @@ export async function POST(req: NextRequest) {
       return created;
     });
 
+    await clearAdminSessionCookie();
     await setUserSessionCookie(user.id);
 
     // eslint-disable-next-line @typescript-eslint/no-unused-vars -- membuang passwordHash dari respons

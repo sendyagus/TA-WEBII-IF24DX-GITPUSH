@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { verifyPassword } from "@/lib/password";
+import { DUMMY_PASSWORD_HASH, verifyPassword } from "@/lib/password";
+import {
+  checkLoginRateLimit,
+  loginRateLimitKey,
+  recordLoginFailure,
+  resetLoginRateLimit,
+} from "@/lib/login-rate-limit";
 import {
   clearAdminSessionCookie,
   clearUserSessionCookie,
@@ -9,11 +15,26 @@ import {
 } from "@/lib/auth";
 import { decideLoginRole, loginRedirectForRole } from "@/lib/login-role";
 
-function errorResponse(message: string, status: number) {
+function errorResponse(
+  message: string,
+  status: number,
+  headers?: Record<string, string>
+) {
   return NextResponse.json(
     { success: false, message, data: null },
-    { status }
+    { status, headers }
   );
+}
+
+function clientIp(req: NextRequest): string {
+  const forwardedFor = req.headers.get("x-forwarded-for");
+  if (forwardedFor) {
+    const first = forwardedFor.split(",")[0]?.trim();
+    if (first) {
+      return first;
+    }
+  }
+  return req.headers.get("x-real-ip")?.trim() || "unknown";
 }
 
 /**
@@ -40,6 +61,19 @@ export async function POST(req: NextRequest) {
   if (!email || !password) {
     return errorResponse("Email dan kata sandi wajib diisi.", 400);
   }
+  if (password.length < 8 || password.length > 128) {
+    return errorResponse("Kata sandi harus 8 sampai 128 karakter.", 400);
+  }
+
+  const rateLimitKey = loginRateLimitKey(clientIp(req), email);
+  const rateLimit = checkLoginRateLimit(rateLimitKey);
+  if (!rateLimit.allowed) {
+    return errorResponse(
+      "Terlalu banyak percobaan masuk yang gagal. Silakan coba lagi nanti.",
+      429,
+      { "Retry-After": String(rateLimit.retryAfterSeconds) }
+    );
+  }
 
   try {
     const [admin, user] = await Promise.all([
@@ -47,13 +81,12 @@ export async function POST(req: NextRequest) {
       prisma.user.findUnique({ where: { email } }),
     ]);
 
+    // Selalu jalankan verifyPassword untuk kedua tabel (hash dummy bila
+    // akun tidak ditemukan) agar waktu respons seragam dan tidak menjadi
+    // oracle enumerasi email.
     const [adminPasswordMatches, studentPasswordMatches] = await Promise.all([
-      admin
-        ? verifyPassword(password, admin.passwordHash)
-        : Promise.resolve(false),
-      user?.passwordHash
-        ? verifyPassword(password, user.passwordHash)
-        : Promise.resolve(false),
+      verifyPassword(password, admin?.passwordHash ?? DUMMY_PASSWORD_HASH),
+      verifyPassword(password, user?.passwordHash ?? DUMMY_PASSWORD_HASH),
     ]);
 
     const role = decideLoginRole({
@@ -62,6 +95,10 @@ export async function POST(req: NextRequest) {
       studentMatches:
         Boolean(user) && !user?.deletedAt && studentPasswordMatches,
     });
+
+    if (role !== null) {
+      resetLoginRateLimit(rateLimitKey);
+    }
 
     if (role === "admin" && admin) {
       const updated = await prisma.adminUser.update({
@@ -108,6 +145,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    recordLoginFailure(rateLimitKey);
     return errorResponse("Email atau kata sandi salah.", 401);
   } catch (error: unknown) {
     console.error("Login gagal:", error);

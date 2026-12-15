@@ -14,6 +14,21 @@ const SCRYPT_P = 1;
 const KEY_LENGTH = 64;
 const SALT_LENGTH = 16;
 
+/**
+ * Hash dummy berformat valid dengan parameter scrypt yang sama seperti
+ * hash asli (salt/hash nol). Dipakai saat akun tidak ditemukan agar
+ * verifyPassword tetap menjalankan komputasi scrypt penuh, sehingga
+ * waktu respons login tidak membocorkan apakah email terdaftar.
+ */
+export const DUMMY_PASSWORD_HASH = [
+  "scrypt",
+  String(SCRYPT_N),
+  String(SCRYPT_R),
+  String(SCRYPT_P),
+  Buffer.alloc(SALT_LENGTH).toString("base64"),
+  Buffer.alloc(KEY_LENGTH).toString("base64"),
+].join("$");
+
 function scryptAsync(
   plain: string,
   salt: Buffer,

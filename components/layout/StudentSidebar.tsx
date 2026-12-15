@@ -20,18 +20,26 @@ export function StudentSidebar({
   const pathname = usePathname();
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
   const initial = user.nama.trim().charAt(0).toUpperCase() || "P";
 
   async function handleLogout() {
     setLoggingOut(true);
+    setLogoutError(null);
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
+      const res = await fetch("/api/auth/logout", { method: "POST" });
+      if (!res.ok) {
+        throw new Error("Logout gagal.");
+      }
     } catch {
-      // Tetap arahkan ke halaman masuk; cookie sesi akan kedaluwarsa sendiri.
-    } finally {
-      router.push("/login");
-      router.refresh();
+      setLogoutError(
+        "Gagal keluar. Kamu masih masuk; periksa koneksi lalu coba lagi."
+      );
+      setLoggingOut(false);
+      return;
     }
+    router.push("/login");
+    router.refresh();
   }
 
   const isHomeActive = pathname === "/" || pathname.startsWith("/dashboard");
@@ -137,6 +145,11 @@ export function StudentSidebar({
           <LogOut className="w-5 h-5" />
           <span>{loggingOut ? "Keluar…" : "Keluar"}</span>
         </button>
+        {logoutError && (
+          <p role="alert" className="px-4 text-xs font-semibold text-rose-600">
+            {logoutError}
+          </p>
+        )}
       </div>
 
       {/* Daily Quota Card */}

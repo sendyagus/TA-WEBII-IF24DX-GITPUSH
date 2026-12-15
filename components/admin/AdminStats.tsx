@@ -18,6 +18,7 @@ export function AdminStats({
         <h3 className="text-2xl font-black text-slate-900 mt-1">
           {stats?.totalUsers ?? "-"}
         </h3>
+        <span className="text-[11px] text-slate-500">Akun mahasiswa aktif</span>
       </div>
       <div className="p-4 rounded-2xl bg-white border border-slate-200 border-t-4 border-t-[#8B5CF6]">
         <span className="text-xs text-slate-600 font-semibold">
@@ -26,6 +27,7 @@ export function AdminStats({
         <h3 className="text-2xl font-black text-slate-900 mt-1">
           {stats?.totalSessions ?? "-"}
         </h3>
+        <span className="text-[11px] text-slate-500">Sesi latihan tercatat</span>
       </div>
       <div className="p-4 rounded-2xl bg-white border border-slate-200 border-t-4 border-t-[#06B6D4]">
         <span className="text-xs text-slate-600 font-semibold">

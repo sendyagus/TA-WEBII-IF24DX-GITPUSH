@@ -2,14 +2,50 @@
 
 import Link from "next/link";
 import { Award, BookOpen, Mic, Sliders, TrendingUp, Zap } from "lucide-react";
-import type { UserProfileState } from "@/types";
+import type { CaseStudy, TestSession, UserProfileState } from "@/types";
 
 interface HomeTabProps {
   user: UserProfileState;
-  onStartDailyChallenge: () => void;
+  testSessions: TestSession[];
+  challengeCase: CaseStudy | null;
+  onStartChallenge: () => void;
 }
 
-export function HomeTab({ user, onStartDailyChallenge }: HomeTabProps) {
+export function HomeTab({
+  user,
+  testSessions,
+  challengeCase,
+  onStartChallenge,
+}: HomeTabProps) {
+  // Sesi asli terbaru yang sudah memiliki skor CI.
+  const latestSession = [...testSessions]
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    )
+    .find((session) => session.result?.communicationIndex != null);
+  const latestResult = latestSession?.result ?? null;
+
+  // Fokus aspek: sub-skor terlemah pada sesi terakhir.
+  const aspectScores = latestResult
+    ? [
+        { label: "Kelancaran & Jeda", score: latestResult.skorJeda },
+        { label: "Kebersihan Ucapan", score: latestResult.skorFiller },
+        { label: "Tempo", score: latestResult.skorTempo },
+        { label: "Cakupan Isi", score: latestResult.skorCakupan },
+        { label: "Struktur", score: latestResult.skorStruktur },
+      ].filter(
+        (aspect): aspect is { label: string; score: number } =>
+          aspect.score != null && !Number.isNaN(aspect.score)
+      )
+    : [];
+  const weakestAspect =
+    aspectScores.length > 0
+      ? aspectScores.reduce((weakest, aspect) =>
+          aspect.score < weakest.score ? aspect : weakest
+        )
+      : null;
+
   const levelLabel =
     user.xp >= 800
       ? "Level Profesional"
@@ -31,7 +67,7 @@ export function HomeTab({ user, onStartDailyChallenge }: HomeTabProps) {
           </h1>
           <p className="text-sm text-indigo-100 leading-relaxed">
             Hari ini target latihanmu adalah menjaga tempo 120–160 WPM dan
-            eliminasi filler words. Selesaikan tantangan harian untuk
+            eliminasi filler words. Selesaikan tantangan latihan untuk
             mengumpulkan XP.
           </p>
           <div className="flex flex-wrap items-center gap-3 pt-2">
@@ -78,9 +114,15 @@ export function HomeTab({ user, onStartDailyChallenge }: HomeTabProps) {
             <p className="text-xs text-slate-500 font-medium">
               Skor CI Terakhir
             </p>
-            <h3 className="text-lg font-bold text-slate-900">90.4 / 100</h3>
+            <h3 className="text-lg font-bold text-slate-900">
+              {latestResult
+                ? `${latestResult.communicationIndex.toFixed(1)} / 100`
+                : "—"}
+            </h3>
             <p className="text-[11px] text-cyan-600 font-semibold">
-              Kategori: Sangat Baik
+              {latestResult
+                ? `Kategori: ${latestResult.kategori}`
+                : "Belum ada sesi — mulai latihan pertamamu"}
             </p>
           </div>
         </div>
@@ -90,43 +132,65 @@ export function HomeTab({ user, onStartDailyChallenge }: HomeTabProps) {
             <Sliders className="w-6 h-6" />
           </div>
           <div>
-            <p className="text-xs text-slate-500 font-medium">
-              Fokus Aspek PRD
-            </p>
-            <h3 className="text-lg font-bold text-slate-900">Cakupan Isi</h3>
+            <p className="text-xs text-slate-500 font-medium">Fokus Aspek</p>
+            <h3 className="text-lg font-bold text-slate-900">
+              {weakestAspect ? weakestAspect.label : "—"}
+            </h3>
             <p className="text-[11px] text-purple-600 font-semibold">
-              4/4 Poin Utama Tercakup
+              {weakestAspect
+                ? `Sub-skor terendah sesi terakhir: ${weakestAspect.score.toFixed(1)}`
+                : "Tentukan setelah latihan pertamamu"}
             </p>
           </div>
         </div>
       </div>
 
-      {/* Daily Challenge Card */}
+      {/* Challenge Card: kasus published sebenarnya dari data */}
       <div className="card-tampil p-6 space-y-4">
-        <div className="flex items-center justify-between">
+        {challengeCase ? (
+          <>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-indigo-600">
+                  Tantangan Latihan
+                </span>
+                <h3 className="text-base sm:text-lg font-bold text-slate-900 mt-1">
+                  {challengeCase.judul}
+                </h3>
+                <p className="text-xs text-slate-600 mt-1">
+                  {challengeCase.promptBrief}
+                </p>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  {challengeCase.kategori} • {challengeCase.difficulty} •
+                  durasi maks {challengeCase.durasiMaks} detik
+                </p>
+              </div>
+              <span className="inline-flex px-3 py-1 bg-amber-100 text-amber-800 rounded-full font-bold text-xs shrink-0">
+                +25 XP
+              </span>
+            </div>
+            <button
+              onClick={onStartChallenge}
+              className="btn-primary-tampil w-auto text-xs sm:text-sm"
+            >
+              <Mic className="w-4 h-4" />
+              <span>Mulai Rekam Tantangan</span>
+            </button>
+          </>
+        ) : (
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-indigo-600">
-              Tantangan Harian (PRD Bagian 10.12)
+              Tantangan Latihan
             </span>
             <h3 className="text-base sm:text-lg font-bold text-slate-900 mt-1">
-              Latihan 30 Detik: Penolakan Asertif Teman Sebaya
+              Belum ada kasus latihan
             </h3>
             <p className="text-xs text-slate-600 mt-1">
-              Sampaikan penolakan sopan ajakan nongkrong karena harus menyiapkan
-              ujian besok pagi tanpa menggunakan filler &quot;eee&quot;.
+              Belum ada kasus yang diterbitkan untuk tantangan latihan. Coba
+              lagi nanti setelah kasus baru diterbitkan.
             </p>
           </div>
-          <span className="inline-flex px-3 py-1 bg-amber-100 text-amber-800 rounded-full font-bold text-xs">
-            +10 XP
-          </span>
-        </div>
-        <button
-          onClick={onStartDailyChallenge}
-          className="btn-primary-tampil w-auto text-xs sm:text-sm"
-        >
-          <Mic className="w-4 h-4" />
-          <span>Mulai Rekam Tantangan Harian (≥20 Detik)</span>
-        </button>
+        )}
       </div>
     </div>
   );

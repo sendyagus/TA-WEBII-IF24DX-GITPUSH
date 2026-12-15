@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
       totalMaterials,
       totalCases,
     ] = await Promise.all([
-      prisma.user.count(),
+      prisma.user.count({ where: { deletedAt: null } }),
       prisma.testSession.count(),
       prisma.unit.count(),
       prisma.lesson.count(),

@@ -571,8 +571,8 @@ export function AdminDashboard({
               Admin Web CMS (ADM-1 s/d ADM-10)
             </h1>
             <p className="text-xs text-slate-600 mt-1">
-              Pengelolaan kurikulum mikro, bank kasus studi, monitoring API
-              Groq, dan retensi data audio.
+              Pengelolaan kurikulum mikro, bank kasus studi, dan monitoring
+              sesi latihan mahasiswa.
               {(adminName || adminData?.admin?.nama) && (
                 <>
                   {" "}

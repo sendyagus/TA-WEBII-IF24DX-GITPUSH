@@ -48,7 +48,7 @@ export function AdminStats({
           {stats?.totalCases ?? "-"}
         </h3>
         <span className="text-[10px] text-cyan-600 font-bold">
-          Retensi audio 30 hari
+          Kasus untuk latihan mahasiswa
         </span>
       </div>
     </div>

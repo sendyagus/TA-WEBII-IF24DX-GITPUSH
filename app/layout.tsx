@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import { TampilProvider } from "@/components/providers/TampilProvider";
 import "./globals.css";
+import { cn } from "@/lib/utils";
 
 const plusJakarta = Plus_Jakarta_Sans({
   variable: "--font-sans",
@@ -29,7 +30,7 @@ export default function RootLayout({
   return (
     <html
       lang="id"
-      className={`${plusJakarta.variable} ${jetbrainsMono.variable} scroll-smooth`}
+      className={cn("scroll-smooth", plusJakarta.variable, jetbrainsMono.variable, "font-sans")}
     >
       <body className="min-h-screen flex flex-col font-sans selection:bg-indigo-600 selection:text-white">
         <TampilProvider>{children}</TampilProvider>

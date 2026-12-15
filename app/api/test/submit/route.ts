@@ -321,9 +321,16 @@ export async function POST(req: NextRequest) {
     if (payload.caseId) {
       const ditemukan = await prisma.caseStudy.findUnique({
         where: { id: payload.caseId },
-        select: { judul: true, promptBrief: true, keyPoints: true },
+        select: {
+          judul: true,
+          promptBrief: true,
+          keyPoints: true,
+          status: true,
+        },
       });
-      if (!ditemukan) {
+      // Studi kasus yang belum diterbitkan diperlakukan seperti tidak ada;
+      // pemeriksaan ini sebelum kuota disentuh, jadi kuota tidak terpotong.
+      if (!ditemukan || ditemukan.status !== "PUBLISHED") {
         return responsGagal(
           404,
           "Studi kasus yang dipilih tidak ditemukan. Hasil belum tersimpan dan kuota belum terpotong."

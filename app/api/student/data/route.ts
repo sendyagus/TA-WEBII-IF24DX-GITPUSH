@@ -87,15 +87,30 @@ export async function GET(req: NextRequest) {
       user.quotas = [await ambilAtauBuatKuotaHarian(user.id, periode)];
     }
 
+    // Hanya konten PUBLISHED yang boleh sampai ke student; DRAFT/UNPUBLISHED
+    // di level mana pun (unit, lesson, materi, soal) tidak dikirim.
     const rawUnits = await prisma.unit.findMany({
+      where: { status: "PUBLISHED" },
       orderBy: { urutan: "asc" },
       include: {
         lessons: {
+          where: { status: "PUBLISHED" },
           orderBy: { urutan: "asc" },
           include: {
             materials: {
+              where: { status: "PUBLISHED" },
               include: {
-                quizQuestions: true,
+                quizQuestions: {
+                  where: { status: "PUBLISHED" },
+                  // jawabanBenar & penjelasan tidak pernah dikirim ke browser.
+                  select: {
+                    id: true,
+                    materialId: true,
+                    pertanyaan: true,
+                    opsi: true,
+                    status: true,
+                  },
+                },
               },
             },
             userProgress: {

@@ -71,10 +71,22 @@ export async function POST(req: NextRequest) {
 
   const lesson = await prisma.lesson.findUnique({
     where: { id: lessonId },
-    include: { materials: { select: { xpReward: true } } },
+    include: {
+      unit: { select: { status: true } },
+      // XP hanya dari materi yang diterbitkan.
+      materials: {
+        where: { status: "PUBLISHED" },
+        select: { xpReward: true },
+      },
+    },
   });
 
-  if (!lesson) {
+  // Lesson/unit yang belum diterbitkan diperlakukan seperti tidak ada.
+  if (
+    !lesson ||
+    lesson.status !== "PUBLISHED" ||
+    lesson.unit.status !== "PUBLISHED"
+  ) {
     return NextResponse.json(
       { success: false, message: "Lesson tidak ditemukan.", data: null },
       { status: 404 }

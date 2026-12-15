@@ -139,7 +139,8 @@ export interface QuizQuestion {
   materialId: string;
   pertanyaan: string;
   opsi: string[];
-  jawabanBenar: number;
+  // Opsional: tidak pernah dikirim ke student (hanya ada di sisi server/admin).
+  jawabanBenar?: number;
   penjelasan?: string | null;
   status?: ContentStatus;
 }

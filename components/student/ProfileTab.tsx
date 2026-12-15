@@ -1,9 +1,58 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Download, Save, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
+import {
+  AlertCircle,
+  Award,
+  CheckCircle2,
+  Download,
+  LoaderCircle,
+  Save,
+  ShieldCheck,
+  Trash2,
+  User as UserIcon,
+} from "lucide-react";
 import type { UserProfileState } from "@/types";
 import { useTampilApp } from "@/components/providers/TampilProvider";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+} from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 interface ProfileTabProps {
   user: UserProfileState;
@@ -22,7 +71,7 @@ const PILIHAN_TUJUAN = [
 
 export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
   const { refreshStudentData } = useTampilApp();
-  const tahunSekarang = new Date().getFullYear();
+  const feedbackRef = useRef<HTMLDivElement>(null);
 
   const [nama, setNama] = useState(user.nama);
   const [statusPengguna, setStatusPengguna] = useState(user.status);
@@ -32,61 +81,96 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
   const [tahunLahir, setTahunLahir] = useState<string>(
     user.birthYear ? String(user.birthYear) : ""
   );
+
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [menyimpan, setMenyimpan] = useState(false);
   const [pesanSukses, setPesanSukses] = useState<string | null>(null);
   const [pesanError, setPesanError] = useState<string | null>(null);
+  const [dialogHapusTerbuka, setDialogHapusTerbuka] = useState(false);
 
   // Sinkronkan form setiap kali data profil dari server berubah
   // (mis. setelah refreshStudentData seusai menyimpan).
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- sinkronisasi/fetch awal yang disengaja
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sinkronisasi data profil awal dari konteks
     setNama(user.nama);
     setStatusPengguna(user.status);
     setTujuanUtama(user.goals.slice(0, 2));
     setTahunLahir(user.birthYear ? String(user.birthYear) : "");
   }, [user.nama, user.status, user.goals, user.birthYear]);
 
-  const pilihanStatus = PILIHAN_STATUS.includes(statusPengguna) || !statusPengguna
-    ? PILIHAN_STATUS
-    : [statusPengguna, ...PILIHAN_STATUS];
+  const pilihanStatus =
+    PILIHAN_STATUS.includes(statusPengguna) || !statusPengguna
+      ? PILIHAN_STATUS
+      : [statusPengguna, ...PILIHAN_STATUS];
+
   const pilihanTujuan = [
     ...tujuanUtama.filter((tujuan) => !PILIHAN_TUJUAN.includes(tujuan)),
     ...PILIHAN_TUJUAN,
   ];
 
+  function clearFieldError(key: string) {
+    setFieldErrors((prev) => {
+      if (!prev[key]) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  }
+
   function toggleTujuan(tujuan: string) {
     setPesanSukses(null);
     setPesanError(null);
+    clearFieldError("tujuanUtama");
     setTujuanUtama((prev) => {
       if (prev.includes(tujuan)) {
         return prev.filter((item) => item !== tujuan);
       }
       if (prev.length >= 2) {
-        setPesanError("Tujuan utama maksimal 2 pilihan.");
+        setFieldErrors((errs) => ({
+          ...errs,
+          tujuanUtama: "Tujuan utama maksimal 2 pilihan.",
+        }));
         return prev;
       }
       return [...prev, tujuan];
     });
   }
 
-  async function handleSimpanProfil() {
+  async function handleSimpanProfil(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     setPesanSukses(null);
     setPesanError(null);
 
+    const errors: Record<string, string> = {};
+    const tahunSekarang = new Date().getFullYear();
     const tahunLahirAngka = Number(tahunLahir);
+
     if (nama.trim() === "") {
-      setPesanError("Nama tidak boleh kosong.");
-      return;
+      errors.nama = "Nama tidak boleh kosong.";
+    } else if (nama.trim().length > 100) {
+      errors.nama = "Nama maksimal 100 karakter.";
     }
+
     if (tujuanUtama.length > 2) {
-      setPesanError("Tujuan utama maksimal 2 pilihan.");
-      return;
+      errors.tujuanUtama = "Tujuan utama maksimal 2 pilihan.";
     }
+
     if (
+      !tahunLahir ||
       !Number.isInteger(tahunLahirAngka) ||
+      tahunLahirAngka < 1900 ||
       tahunSekarang - tahunLahirAngka < 18
     ) {
-      setPesanError("Tahun lahir tidak valid. Anda harus berusia minimal 18 tahun.");
+      errors.tahunLahir =
+        "Tahun lahir tidak valid. Anda harus berusia minimal 18 tahun.";
+    }
+
+    setFieldErrors(errors);
+
+    const firstError = Object.values(errors)[0];
+    if (firstError) {
+      setPesanError(firstError);
+      requestAnimationFrame(() => feedbackRef.current?.focus());
       return;
     }
 
@@ -108,19 +192,68 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
       } | null;
 
       if (!res.ok || !json?.success) {
-        setPesanError(json?.message || "Gagal menyimpan profil. Silakan coba lagi.");
+        setPesanError(
+          json?.message || "Gagal menyimpan profil. Silakan coba lagi."
+        );
+        requestAnimationFrame(() => feedbackRef.current?.focus());
         return;
       }
 
       setPesanSukses(json.message || "Profil berhasil diperbarui.");
       onShowToast("Profil berhasil diperbarui.");
       await refreshStudentData();
+      requestAnimationFrame(() => feedbackRef.current?.focus());
     } catch {
       setPesanError("Tidak dapat terhubung ke server. Silakan coba lagi.");
+      requestAnimationFrame(() => feedbackRef.current?.focus());
     } finally {
       setMenyimpan(false);
     }
   }
+
+  function handleUnduhData() {
+    const arsipData = {
+      dieksportPada: new Date().toISOString(),
+      minimisasiData: {
+        nama: user.nama,
+        tahunLahir: user.birthYear,
+        isAdult: user.isAdult,
+        statusPengguna: user.status,
+        tujuanUtama: user.goals,
+      },
+      statistik: {
+        totalXp: user.xp,
+        streakHari: user.streak,
+        percayaDiriAwal: user.confidenceInitial,
+        percayaDiriSaatIni: user.confidenceCurrent,
+      },
+      persetujuan: {
+        termsAndPrivacy: user.consents.terms,
+        voiceRecording: user.consents.voice,
+        thirdPartyAi: user.consents.ai,
+      },
+    };
+
+    const blob = new Blob([JSON.stringify(arsipData, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "tampil-arsip-data-profil.json";
+    link.click();
+    URL.revokeObjectURL(url);
+
+    onShowToast("File JSON arsip profil & persetujuan berhasil diunduh (PRV-3).");
+  }
+
+  function handleKonfirmasiHapusAkun() {
+    setDialogHapusTerbuka(false);
+    onShowToast(
+      "Permintaan penghapusan akun diverifikasi. Data akan dibersihkan dalam 30 hari."
+    );
+  }
+
   const consentsList = [
     {
       title: "1. Syarat Ketentuan & Kebijakan Privasi",
@@ -134,211 +267,443 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
       granted: user.consents.voice,
     },
     {
-      title: "3. Pemrosesan AI Pihak Ketiga (Groq Whisper & LLaMA)",
+      title: "3. Pemrosesan AI Pihak Ketiga (Groq Whisper & LLM)",
       description: "Transkripsi STT dan feedback mendalam AI coach.",
       granted: user.consents.ai,
     },
   ];
 
+  const initialName = user.nama?.trim().charAt(0).toUpperCase() || "T";
+
   return (
     <div className="space-y-6">
-      <div className="card-tampil p-6 sm:p-8 space-y-6">
-        <div className="border-b border-slate-200 pb-4">
-          <span className="text-xs font-bold uppercase tracking-wider text-indigo-600">
-            Manajemen Akun &amp; Hak Privasi Pengguna (PRD Bagian 19)
-          </span>
-          <h2 className="text-xl sm:text-2xl font-bold text-slate-900 mt-1">
-            Profil &amp; Privasi Pengguna
-          </h2>
-          <p className="text-xs text-slate-600 mt-1">
-            Kepatuhan terhadap UU PDP &amp; Google Play Policy: minimisasi data
-            (hanya tahun lahir), 3 consent terpisah, dan retensi audio 30 hari.
-          </p>
-        </div>
-
-        {/* Profil Minimisasi Data */}
-        <div className="p-5 rounded-2xl bg-white border border-slate-200 space-y-3">
-          <h4 className="font-bold text-sm text-slate-900">
-            Data Pengguna Tersimpan
-          </h4>
-          <div className="grid grid-cols-2 gap-3 text-xs">
-            <div>
-              <span className="text-slate-500">Nama Lengkap:</span>
-              <p className="font-semibold text-slate-800">{user.nama}</p>
+      {/* Header Profil & Ringkasan Identitas */}
+      <Card className="rounded-[20px] border border-slate-200/90 bg-white py-6 shadow-[0_8px_24px_rgba(79,70,229,0.12)] ring-0">
+        <CardHeader className="px-6 sm:px-8">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-4">
+              <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#4F46E5] via-[#8B5CF6] to-[#06B6D4] text-xl font-extrabold text-white shadow-[0_8px_20px_rgba(79,70,229,0.25)]">
+                {initialName}
+              </div>
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <CardTitle className="text-xl font-extrabold tracking-tight text-[#0F172A] sm:text-2xl">
+                    {user.nama || "Pengguna TAMPIL"}
+                  </CardTitle>
+                  <Badge
+                    variant="outline"
+                    className="border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-[#4F46E5]"
+                  >
+                    {user.status || "Pelajar"}
+                  </Badge>
+                </div>
+                <CardDescription className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
+                  Manajemen profil, minimisasi data (hanya tahun lahir), 3
+                  persetujuan terpisah, dan hak atas data pribadi.
+                </CardDescription>
+              </div>
             </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge className="h-7 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-50">
+                <ShieldCheck className="size-3.5" aria-hidden="true" />
+                Terverifikasi 18+
+              </Badge>
+              <Badge
+                variant="outline"
+                className="h-7 border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-[#0F172A]"
+              >
+                <Award className="size-3.5 text-[#4F46E5]" aria-hidden="true" />
+                {user.xp} XP • Streak {user.streak} hari
+              </Badge>
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent className="px-6 sm:px-8">
+          <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4 sm:grid-cols-2 lg:grid-cols-4">
             <div>
-              <span className="text-slate-500">
-                Tahun Lahir (Minimisasi Data):
-              </span>
-              <p className="font-semibold text-slate-800">
-                {user.birthYear} (Usia {tahunSekarang - user.birthYear} thn -
-                Memenuhi Age Gate 18+)
+              <p className="text-xs font-medium text-slate-500">Nama Lengkap</p>
+              <p className="mt-0.5 truncate text-sm font-bold text-[#0F172A]">
+                {user.nama || "-"}
               </p>
             </div>
             <div>
-              <span className="text-slate-500">Status Pengguna:</span>
-              <p className="font-semibold text-slate-800">{user.status}</p>
+              <p className="text-xs font-medium text-slate-500">
+                Tahun Lahir (Minimisasi Data)
+              </p>
+              <p className="mt-0.5 text-sm font-bold text-[#0F172A]">
+                {user.birthYear || "-"} (Age Gate 18+)
+              </p>
             </div>
             <div>
-              <span className="text-slate-500">Tujuan Utama Belajar:</span>
-              <p className="font-semibold text-slate-800">{user.goals.join(", ") || "-"}</p>
+              <p className="text-xs font-medium text-slate-500">Status</p>
+              <p className="mt-0.5 text-sm font-bold text-[#0F172A]">
+                {user.status || "-"}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs font-medium text-slate-500">
+                Tujuan Utama Belajar
+              </p>
+              <p className="mt-0.5 truncate text-sm font-bold text-[#0F172A]">
+                {user.goals.join(", ") || "-"}
+              </p>
             </div>
           </div>
-        </div>
+        </CardContent>
+      </Card>
 
-        {/* Form Edit Profil Dasar */}
-        <div className="p-5 rounded-2xl bg-white border border-slate-200 space-y-4">
-          <h4 className="font-bold text-sm text-slate-900">Edit Profil Dasar</h4>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <label className="block text-xs font-semibold text-slate-700">
-              Nama Lengkap
-              <input
-                type="text"
-                value={nama}
-                onChange={(event) => setNama(event.target.value)}
-                maxLength={100}
-                className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-normal text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                placeholder="Nama lengkap Anda"
-              />
-            </label>
-
-            <label className="block text-xs font-semibold text-slate-700">
-              Status Pengguna
-              <select
-                value={statusPengguna}
-                onChange={(event) => setStatusPengguna(event.target.value)}
-                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-              >
-                <option value="">Pilih status pengguna</option>
-                {pilihanStatus.map((status) => (
-                  <option key={status} value={status}>
-                    {status}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="block text-xs font-semibold text-slate-700">
-              Tahun Lahir (usia minimal 18 tahun)
-              <input
-                type="number"
-                inputMode="numeric"
-                value={tahunLahir}
-                onChange={(event) => setTahunLahir(event.target.value)}
-                min={1900}
-                max={tahunSekarang - 18}
-                className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-normal text-slate-900 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-                placeholder={`Contoh: ${tahunSekarang - 20}`}
-              />
-            </label>
+      {/* Form Edit Profil Dasar */}
+      <Card className="rounded-[20px] border border-slate-200/90 bg-white py-6 shadow-[0_8px_24px_rgba(79,70,229,0.08)] ring-0">
+        <CardHeader className="px-6 sm:px-8">
+          <div className="flex items-center gap-2.5">
+            <span className="flex size-9 items-center justify-center rounded-xl bg-indigo-50 text-[#4F46E5]">
+              <UserIcon className="size-4.5" aria-hidden="true" />
+            </span>
+            <div>
+              <CardTitle className="text-lg font-bold text-[#0F172A]">
+                Edit Profil Dasar
+              </CardTitle>
+              <CardDescription className="text-xs text-slate-500 sm:text-sm">
+                Perbarui identitas tampilan, status, dan fokus tujuan belajarmu.
+              </CardDescription>
+            </div>
           </div>
+        </CardHeader>
 
-          <fieldset>
-            <legend className="text-xs font-semibold text-slate-700">
-              Tujuan Utama Belajar (maksimal 2)
-            </legend>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {pilihanTujuan.map((tujuan) => {
-                const terpilih = tujuanUtama.includes(tujuan);
-                return (
-                  <button
-                    key={tujuan}
-                    type="button"
-                    onClick={() => toggleTujuan(tujuan)}
-                    aria-pressed={terpilih}
-                    className={`px-3 py-2 rounded-xl border text-xs font-semibold transition ${
-                      terpilih
-                        ? "bg-indigo-50 border-indigo-500 text-indigo-900 ring-2 ring-indigo-500/20"
-                        : "bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100"
-                    }`}
+        <CardContent className="px-6 sm:px-8">
+          {pesanSukses ? (
+            <Alert
+              ref={feedbackRef}
+              tabIndex={-1}
+              className="mb-5 rounded-2xl border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900 outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            >
+              <CheckCircle2
+                className="size-4 text-emerald-600"
+                aria-hidden="true"
+              />
+              <AlertTitle className="text-sm font-bold text-emerald-900">
+                Perubahan tersimpan
+              </AlertTitle>
+              <AlertDescription className="text-xs text-emerald-800">
+                {pesanSukses}
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
+          {pesanError ? (
+            <Alert
+              ref={feedbackRef}
+              variant="destructive"
+              tabIndex={-1}
+              className="mb-5 rounded-2xl border-rose-200 bg-rose-50 px-4 py-3 text-rose-800 outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+            >
+              <AlertCircle
+                className="size-4 text-rose-600"
+                aria-hidden="true"
+              />
+              <AlertTitle className="text-sm font-bold text-rose-900">
+                Gagal memperbarui profil
+              </AlertTitle>
+              <AlertDescription className="text-xs text-rose-700">
+                {pesanError}
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
+          <form onSubmit={handleSimpanProfil} noValidate>
+            <FieldGroup className="gap-5">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <Field data-invalid={Boolean(fieldErrors.nama) || undefined}>
+                  <FieldLabel
+                    htmlFor="profil-nama"
+                    className="text-sm font-semibold text-slate-800"
                   >
-                    {tujuan}
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
+                    Nama Lengkap
+                  </FieldLabel>
+                  <Input
+                    id="profil-nama"
+                    type="text"
+                    value={nama}
+                    onChange={(event) => {
+                      setNama(event.target.value);
+                      clearFieldError("nama");
+                    }}
+                    maxLength={100}
+                    aria-invalid={Boolean(fieldErrors.nama)}
+                    aria-describedby={
+                      fieldErrors.nama ? "profil-nama-error" : undefined
+                    }
+                    placeholder="Nama lengkap Anda"
+                    className="h-11 rounded-2xl border-slate-300 bg-white px-4 text-sm text-slate-900 shadow-xs focus-visible:border-[#4F46E5] focus-visible:ring-4 focus-visible:ring-[#4F46E5]/15 aria-invalid:border-rose-400"
+                  />
+                  {fieldErrors.nama ? (
+                    <FieldError
+                      id="profil-nama-error"
+                      className="text-xs font-medium text-rose-600"
+                    >
+                      {fieldErrors.nama}
+                    </FieldError>
+                  ) : null}
+                </Field>
 
-          {pesanSukses && (
-            <p className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-emerald-800">
-              {pesanSukses}
-            </p>
-          )}
-          {pesanError && (
-            <p className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs sm:text-sm text-rose-700">
-              {pesanError}
-            </p>
-          )}
+                <Field>
+                  <FieldLabel
+                    htmlFor="profil-status"
+                    className="text-sm font-semibold text-slate-800"
+                  >
+                    Status Pengguna
+                  </FieldLabel>
+                  <Select
+                    value={statusPengguna || null}
+                    onValueChange={(value) => setStatusPengguna(value ?? "")}
+                  >
+                    <SelectTrigger
+                      id="profil-status"
+                      className="h-11 w-full rounded-2xl border-slate-300 bg-white px-4 text-sm text-slate-900 shadow-xs focus-visible:border-[#4F46E5] focus-visible:ring-4 focus-visible:ring-[#4F46E5]/15 data-[size=default]:h-11"
+                    >
+                      <SelectValue placeholder="Pilih status pengguna" />
+                    </SelectTrigger>
+                    <SelectContent className="rounded-xl border-slate-200 bg-white">
+                      {pilihanStatus.map((status) => (
+                        <SelectItem key={status} value={status}>
+                          {status}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
 
-          <button
-            type="button"
-            onClick={handleSimpanProfil}
-            disabled={menyimpan}
-            className="btn-primary-tampil text-xs sm:text-sm"
-          >
-            <Save className="w-4 h-4" />
-            <span>{menyimpan ? "Menyimpan..." : "Simpan Profil"}</span>
-          </button>
-        </div>
+                <Field
+                  data-invalid={Boolean(fieldErrors.tahunLahir) || undefined}
+                >
+                  <FieldLabel
+                    htmlFor="profil-tahun-lahir"
+                    className="text-sm font-semibold text-slate-800"
+                  >
+                    Tahun Lahir (usia minimal 18 tahun)
+                  </FieldLabel>
+                  <Input
+                    id="profil-tahun-lahir"
+                    type="number"
+                    inputMode="numeric"
+                    value={tahunLahir}
+                    onChange={(event) => {
+                      setTahunLahir(event.target.value);
+                      clearFieldError("tahunLahir");
+                    }}
+                    min={1900}
+                    aria-invalid={Boolean(fieldErrors.tahunLahir)}
+                    aria-describedby={
+                      fieldErrors.tahunLahir
+                        ? "profil-tahun-error"
+                        : "profil-tahun-hint"
+                    }
+                    placeholder="Contoh: 2004"
+                    className="h-11 rounded-2xl border-slate-300 bg-white px-4 text-sm text-slate-900 shadow-xs focus-visible:border-[#4F46E5] focus-visible:ring-4 focus-visible:ring-[#4F46E5]/15 aria-invalid:border-rose-400"
+                  />
+                  {fieldErrors.tahunLahir ? (
+                    <FieldError
+                      id="profil-tahun-error"
+                      className="text-xs font-medium text-rose-600"
+                    >
+                      {fieldErrors.tahunLahir}
+                    </FieldError>
+                  ) : (
+                    <FieldDescription
+                      id="profil-tahun-hint"
+                      className="text-xs text-slate-500"
+                    >
+                      Sesuai prinsip minimisasi data, hanya tahun lahir yang
+                      disimpan.
+                    </FieldDescription>
+                  )}
+                </Field>
+              </div>
 
-        {/* 3 Consents Management */}
-        <div className="p-5 rounded-2xl bg-white border border-slate-200 space-y-4">
-          <h4 className="font-bold text-sm text-slate-900">
-            Kelola 3 Persetujuan Mandiri (Consent):
-          </h4>
+              <FieldSet>
+                <FieldLegend
+                  variant="label"
+                  className="mb-0.5 text-sm font-semibold text-slate-800"
+                >
+                  Tujuan Utama Belajar
+                </FieldLegend>
+                <FieldDescription className="mb-2 text-xs text-slate-500">
+                  Pilih maksimal 2 tujuan utama ({tujuanUtama.length}/2
+                  terpilih).
+                </FieldDescription>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                  {pilihanTujuan.map((tujuan) => {
+                    const terpilih = tujuanUtama.includes(tujuan);
+                    const disabled = !terpilih && tujuanUtama.length >= 2;
+                    return (
+                      <FieldLabel
+                        key={tujuan}
+                        className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl border px-3.5 py-2.5 text-xs font-semibold transition sm:text-sm ${
+                          terpilih
+                            ? "border-[#4F46E5] bg-indigo-50 text-[#4F46E5] ring-2 ring-[#4F46E5]/15"
+                            : disabled
+                              ? "cursor-not-allowed border-slate-200 bg-slate-50 text-slate-400"
+                              : "border-slate-300 bg-white text-slate-700 hover:border-[#8B5CF6]"
+                        }`}
+                      >
+                        <Checkbox
+                          checked={terpilih}
+                          disabled={disabled}
+                          onCheckedChange={() => toggleTujuan(tujuan)}
+                          className="size-4.5 rounded-md border-slate-400 data-checked:border-[#4F46E5] data-checked:bg-[#4F46E5]"
+                        />
+                        <span className="leading-snug">{tujuan}</span>
+                      </FieldLabel>
+                    );
+                  })}
+                </div>
+                {fieldErrors.tujuanUtama ? (
+                  <FieldError className="text-xs font-medium text-rose-600">
+                    {fieldErrors.tujuanUtama}
+                  </FieldError>
+                ) : null}
+              </FieldSet>
 
+              <div>
+                <Button
+                  type="submit"
+                  disabled={menyimpan}
+                  aria-busy={menyimpan}
+                  className="h-11 rounded-2xl bg-gradient-to-r from-[#4F46E5] to-[#8B5CF6] px-6 text-sm font-bold text-white shadow-[0_8px_20px_rgba(79,70,229,0.24)] transition hover:brightness-105 focus-visible:ring-4 focus-visible:ring-[#4F46E5]/30 disabled:opacity-60"
+                >
+                  {menyimpan ? (
+                    <LoaderCircle
+                      className="size-4 animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Save className="size-4" aria-hidden="true" />
+                  )}
+                  {menyimpan ? "Menyimpan..." : "Simpan Profil"}
+                </Button>
+              </div>
+            </FieldGroup>
+          </form>
+        </CardContent>
+      </Card>
+
+      {/* Kelola 3 Persetujuan Mandiri (Consent) */}
+      <Card className="rounded-[20px] border border-slate-200/90 bg-white py-6 shadow-[0_8px_24px_rgba(79,70,229,0.08)] ring-0">
+        <CardHeader className="px-6 sm:px-8">
+          <CardTitle className="text-lg font-bold text-[#0F172A]">
+            Status 3 Persetujuan Mandiri (Consent)
+          </CardTitle>
+          <CardDescription className="text-xs text-slate-500 sm:text-sm">
+            Setiap persetujuan dicatat secara terpisah. Fitur perekaman dan
+            analisis AI di halaman Latihan membutuhkan izin poin 2 dan 3 aktif.
+          </CardDescription>
+        </CardHeader>
+
+        <CardContent className="space-y-3 px-6 sm:px-8">
           {consentsList.map((item) => (
             <div
               key={item.title}
-              className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200"
+              className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:flex-row sm:items-center"
             >
               <div>
-                <p className="font-bold text-xs text-slate-800">{item.title}</p>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-sm font-bold text-[#0F172A]">{item.title}</p>
+                <p className="mt-0.5 text-xs text-slate-600">
                   {item.description}
                 </p>
               </div>
-              <span
-                className={`text-xs font-bold px-2.5 py-1 rounded-full ${
+              <Badge
+                className={
                   item.granted
-                    ? "text-emerald-600 bg-emerald-100"
-                    : "text-amber-700 bg-amber-100"
-                }`}
+                    ? "h-7 bg-emerald-100 px-3 text-xs font-bold text-emerald-700 hover:bg-emerald-100"
+                    : "h-7 bg-amber-100 px-3 text-xs font-bold text-amber-800 hover:bg-amber-100"
+                }
               >
                 {item.granted ? "Diberikan" : "Dicabut"}
-              </span>
+              </Badge>
             </div>
           ))}
-        </div>
+        </CardContent>
+      </Card>
 
-        {/* Actions: Download Data & Account Deletion */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-          <button
-            onClick={() =>
-              onShowToast(
-                "File JSON arsip metrik berhasil diunduh (PRD PRV-3)."
-              )
-            }
-            className="btn-outlined-tampil text-xs sm:text-sm flex items-center gap-1.5"
-          >
-            <Download className="w-4 h-4" />
-            <span>Unduh Data Saya (PRV-3)</span>
-          </button>
+      {/* Kontrol Hak Data (PRV-2 & PRV-3) */}
+      <Card className="rounded-[20px] border border-slate-200/90 bg-white py-6 shadow-[0_8px_24px_rgba(79,70,229,0.08)] ring-0">
+        <CardHeader className="px-6 sm:px-8">
+          <CardTitle className="text-lg font-bold text-[#0F172A]">
+            Hak Akses &amp; Kontrol Data Pribadi
+          </CardTitle>
+          <CardDescription className="text-xs text-slate-500 sm:text-sm">
+            Sesuai kontrol privasi PRV-2 &amp; PRV-3: unduh salinan data
+            profilmu atau ajukan penghapusan akun &amp; data.
+          </CardDescription>
+        </CardHeader>
 
-          <button
-            onClick={() =>
-              onShowToast(
-                "Permintaan penghapusan akun diverifikasi. Data akan dibersihkan dalam 30 hari."
-              )
-            }
-            className="px-4 py-2.5 rounded-2xl bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 font-bold text-xs sm:text-sm flex items-center gap-1.5 transition"
+        <CardContent className="flex flex-wrap items-center justify-between gap-3 px-6 sm:px-8">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleUnduhData}
+            className="h-11 rounded-2xl border-indigo-200 bg-white px-5 text-xs font-bold text-[#4F46E5] hover:border-[#4F46E5] hover:bg-indigo-50 sm:text-sm"
           >
-            <Trash2 className="w-4 h-4" />
-            <span>Hapus Akun &amp; Data (PRV-2)</span>
-          </button>
-        </div>
-      </div>
+            <Download className="size-4" aria-hidden="true" />
+            Unduh Data Saya (PRV-3)
+          </Button>
+
+          <Dialog
+            open={dialogHapusTerbuka}
+            onOpenChange={setDialogHapusTerbuka}
+          >
+            <DialogTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="destructive"
+                  className="h-11 rounded-2xl border border-rose-200 bg-rose-50 px-5 text-xs font-bold text-rose-700 hover:bg-rose-100 sm:text-sm"
+                />
+              }
+            >
+              <Trash2 className="size-4" aria-hidden="true" />
+              Hapus Akun &amp; Data (PRV-2)
+            </DialogTrigger>
+
+            <DialogContent className="rounded-[20px] border border-slate-200 bg-white p-6 sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle className="text-lg font-bold text-[#0F172A]">
+                  Konfirmasi Penghapusan Akun &amp; Data
+                </DialogTitle>
+                <DialogDescription className="text-sm leading-relaxed text-slate-600">
+                  Permintaan ini akan memicu proses pembersihan seluruh data
+                  akun, progres pembelajaran, dan rekaman latihan kamu dalam
+                  batas retensi maksimal 30 hari.
+                </DialogDescription>
+              </DialogHeader>
+
+              <DialogFooter className="mt-2 bg-transparent p-0 sm:mx-0 sm:mb-0 sm:border-t-0">
+                <DialogClose
+                  render={
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-11 rounded-2xl border-slate-300 px-4 text-sm font-semibold"
+                    />
+                  }
+                >
+                  Batal
+                </DialogClose>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  onClick={handleKonfirmasiHapusAkun}
+                  className="h-11 rounded-2xl bg-rose-600 px-4 text-sm font-bold text-white hover:bg-rose-700"
+                >
+                  Ya, Ajukan Penghapusan
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </CardContent>
+      </Card>
     </div>
   );
 }

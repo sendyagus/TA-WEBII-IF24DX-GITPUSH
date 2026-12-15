@@ -11,7 +11,7 @@ interface TopNavbarProps {
 export function TopNavbar({ onLoginClick }: TopNavbarProps) {
   const pathname = usePathname();
 
-  if (pathname === "/") return null;
+  if (pathname === "/" || pathname === "/login" || pathname === "/register") return null;
 
   return (
     <header className="sticky top-0 z-40 bg-slate-900 text-white border-b border-slate-800 shadow-md">

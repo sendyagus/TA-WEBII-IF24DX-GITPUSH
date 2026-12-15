@@ -1,0 +1,47 @@
+import type { RecentSessionItem } from "@/types";
+
+// Tabel monitoring sesi latihan terbaru di dashboard admin.
+// Data berasal dari GET /api/admin/data (field recentSessions).
+export function SessionTable({
+  sessions,
+}: {
+  sessions: RecentSessionItem[];
+}) {
+  if (sessions.length === 0) return null;
+
+  return (
+    <div className="p-6 rounded-2xl bg-white border border-slate-200 space-y-4">
+      <h3 className="font-bold text-base text-slate-900">Sesi Tes Terbaru</h3>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-xs border-collapse">
+          <thead>
+            <tr className="border-b border-slate-200 text-slate-500 font-semibold">
+              <th className="py-2.5 px-3">Mahasiswa</th>
+              <th className="py-2.5 px-3">Kasus Studi</th>
+              <th className="py-2.5 px-3">Skor CI</th>
+              <th className="py-2.5 px-3">Kategori</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 text-slate-700">
+            {sessions.map((session) => (
+              <tr key={session.id}>
+                <td className="py-2.5 px-3 font-semibold">
+                  {session.user?.nama ?? "Pengguna"}
+                </td>
+                <td className="py-2.5 px-3">
+                  {session.caseStudy?.judul ?? "Latihan Bebas"}
+                </td>
+                <td className="py-2.5 px-3 font-mono font-bold text-indigo-600">
+                  {session.result?.communicationIndex ?? "-"}
+                </td>
+                <td className="py-2.5 px-3">
+                  {session.result?.kategori ?? "-"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

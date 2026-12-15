@@ -9,6 +9,7 @@ import type {
   TestStep,
   TestSubmitApiResponse,
   TestSubmitRequest,
+  TranscriptSource,
   UserProfileState,
 } from "@/types";
 import { pickSupportedAudioMime } from "@/lib/communication-helpers";
@@ -30,6 +31,11 @@ export function useCommunicationTest({
   const [recordDuration, setRecordDuration] = useState<number>(0);
   const [reRecordLeft, setReRecordLeft] = useState<number>(2);
   const [transcript, setTranscript] = useState<string>("");
+  // Asal transkrip untuk label jujur di langkah review: hasil Whisper,
+  // hasil Whisper yang disunting, atau ketikan manual.
+  const [transcriptSource, setTranscriptSource] =
+    useState<TranscriptSource>(null);
+  const whisperTranscriptRef = useRef<string>("");
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [sttStatus, setSttStatus] = useState<SttStatus>("idle");
   const [sttError, setSttError] = useState<string | null>(null);
@@ -134,6 +140,8 @@ export function useCommunicationTest({
             : null;
 
       if (res.ok && data.success && resolvedTranscript !== null) {
+        whisperTranscriptRef.current = resolvedTranscript;
+        setTranscriptSource("whisper");
         setTranscript(resolvedTranscript);
         setSttStatus("done");
         onShowToast("✅ Transkripsi Speech-to-Text (Groq Whisper) selesai.");
@@ -169,7 +177,31 @@ export function useCommunicationTest({
     await transcribeAudio(blob);
   };
 
+  /**
+   * Perubahan transkrip dari textarea review. Suntingan atas hasil
+   * Whisper ditandai sebagai suntingan; teks lain adalah ketikan manual.
+   */
+  const handleChangeTranscript = (value: string) => {
+    setTranscript(value);
+    if (
+      transcriptSource === "whisper" ||
+      transcriptSource === "whisper-edited"
+    ) {
+      setTranscriptSource(
+        value === whisperTranscriptRef.current ? "whisper" : "whisper-edited"
+      );
+    } else {
+      setTranscriptSource(value.trim().length > 0 ? "manual" : null);
+    }
+  };
+
   const startRecording = async () => {
+    if (!user.consents.voice || !user.consents.ai) {
+      onShowToast(
+        "Persetujuan perekaman suara dan pemrosesan AI pihak ketiga belum aktif. Aktifkan kembali di halaman Profil sebelum merekam."
+      );
+      return;
+    }
     if (user.sessionsLeft <= 0) {
       onShowToast("Kuota harian sesi latihan Anda telah habis (Maks 5 sesi).");
       return;
@@ -233,6 +265,8 @@ export function useCommunicationTest({
       };
 
       mediaRecorderRef.current = recorder;
+      whisperTranscriptRef.current = "";
+      setTranscriptSource(null);
       setTranscript("");
       setSttStatus("idle");
       setSttError(null);
@@ -275,6 +309,8 @@ export function useCommunicationTest({
     }
     setReRecordLeft((prev) => prev - 1);
     setRecordDuration(0);
+    whisperTranscriptRef.current = "";
+    setTranscriptSource(null);
     setTranscript("");
     setSttStatus("idle");
     setSttError(null);
@@ -385,7 +421,8 @@ export function useCommunicationTest({
     recordDuration,
     reRecordLeft,
     transcript,
-    setTranscript,
+    transcriptSource,
+    handleChangeTranscript,
     audioUrl,
     sttStatus,
     sttError,

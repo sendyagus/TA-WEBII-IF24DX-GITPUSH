@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import { ambilAtauBuatKuotaHarian, periodeKuotaSekarang } from "@/lib/quota";
+import { cekConsentLatihan, pesanConsentBelumAktif } from "@/lib/consent";
 import {
   AiScoringUnavailableError,
   nilaiIsiDenganAi,
@@ -236,6 +237,24 @@ export async function POST(req: NextRequest) {
     );
   }
   const userId = user.id;
+
+  // Gerbang consent: tanpa izin perekaman suara DAN izin pemrosesan AI
+  // pihak ketiga yang aktif, transkrip tidak boleh dinilai AI (Groq)
+  // maupun disimpan. Pemeriksaan ini sebelum kuota/Groq disentuh,
+  // jadi penolakan tidak memotong kuota.
+  let consent: Awaited<ReturnType<typeof cekConsentLatihan>>;
+  try {
+    consent = await cekConsentLatihan(userId);
+  } catch (error) {
+    console.error("Gagal memeriksa consent pengguna:", error);
+    return responsGagal(
+      500,
+      "Gagal memeriksa persetujuan Anda. Hasil belum tersimpan dan kuota belum terpotong; coba lagi nanti."
+    );
+  }
+  if (!consent.aktif) {
+    return responsGagal(403, pesanConsentBelumAktif(consent.belumAktif));
+  }
 
   let rawBody: unknown;
   try {

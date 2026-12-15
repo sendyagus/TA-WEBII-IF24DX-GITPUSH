@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
+import { cekConsentLatihan, pesanConsentBelumAktif } from "@/lib/consent";
+import { prisma } from "@/lib/prisma";
+import { periodeKuotaSekarang } from "@/lib/quota";
 
 // ============================================================================
 // Speech-to-Text endpoint (PRD Bagian 10.11) — Groq Whisper STT
@@ -9,6 +12,29 @@ import { getSessionUser } from "@/lib/auth";
 // ============================================================================
 
 const GROQ_STT_URL = "https://api.groq.com/openai/v1/audio/transcriptions";
+
+/** Batas ukuran audio yang diteruskan ke Groq: 25 MB. */
+const UKURAN_AUDIO_MAKS_BYTES = 25 * 1024 * 1024;
+
+/**
+ * MIME audio yang diterima Groq Whisper, dipetakan ke ekstensi berkas
+ * yang dikirim ke Groq. Di luar daftar ini permintaan ditolak (415)
+ * sebelum Groq disentuh.
+ */
+const MIME_AUDIO_DIIZINKAN: Record<string, string> = {
+  "audio/webm": "webm",
+  "audio/ogg": "ogg",
+  "audio/mp4": "mp4",
+  "audio/m4a": "m4a",
+  "audio/x-m4a": "m4a",
+  "audio/wav": "wav",
+  "audio/x-wav": "wav",
+  "audio/wave": "wav",
+  "audio/mpeg": "mpeg",
+  "audio/mp3": "mp3",
+  "audio/flac": "flac",
+  "audio/x-flac": "flac",
+};
 
 export async function POST(req: NextRequest) {
   try {
@@ -38,6 +64,42 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Gerbang consent: tanpa izin perekaman suara DAN izin pemrosesan AI
+    // pihak ketiga yang aktif, audio tidak boleh dikirim ke Groq.
+    // Pemeriksaan ini sebelum kuota/Groq disentuh.
+    const consent = await cekConsentLatihan(user.id);
+    if (!consent.aktif) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "CONSENT_REQUIRED",
+          message: pesanConsentBelumAktif(consent.belumAktif),
+        },
+        { status: 403 }
+      );
+    }
+
+    // Kuota sesi periode berjalan harus masih tersisa agar STT tidak
+    // menjadi jalur biaya Groq tanpa batas. Hanya dicek, tidak dipotong
+    // di sini; pemotongan tetap terjadi saat submit hasil latihan.
+    // Belum ada baris kuota periode ini berarti kuota masih penuh.
+    const kuota = await prisma.userQuota.findUnique({
+      where: {
+        userId_periode: { userId: user.id, periode: periodeKuotaSekarang() },
+      },
+      select: { sesiHarianMaks: true, sesiHarianPakai: true },
+    });
+    if (kuota && kuota.sesiHarianPakai >= kuota.sesiHarianMaks) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "QUOTA_EXHAUSTED",
+          message: `Kuota sesi latihan hari ini sudah habis (maks ${kuota.sesiHarianMaks} sesi per hari, reset pukul 01.00 WIB). Speech-to-Text tersedia lagi setelah pukul 01.00 WIB.`,
+        },
+        { status: 429 }
+      );
+    }
+
     const apiKey = process.env.GROQ_API_KEY?.trim();
 
     if (!apiKey || apiKey === "gsk_demo_dummy_key") {
@@ -54,7 +116,9 @@ export async function POST(req: NextRequest) {
 
     const formData = await req.formData();
     const audio = formData.get("audio");
-    const language = (formData.get("language") as string) || "id";
+    // Bahasa dipaksa Bahasa Indonesia; nilai dari klien diabaikan agar
+    // tidak bisa dipakai mengubah perilaku/biaya transkripsi.
+    const language = "id";
 
     if (!audio || !(audio instanceof Blob)) {
       return NextResponse.json(
@@ -63,10 +127,42 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (audio.size === 0) {
+      return NextResponse.json(
+        { success: false, message: "Berkas audio kosong. Rekam ulang lalu coba lagi." },
+        { status: 400 }
+      );
+    }
+
+    if (audio.size > UKURAN_AUDIO_MAKS_BYTES) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "AUDIO_TOO_LARGE",
+          message:
+            "Ukuran audio melebihi batas 25 MB sehingga tidak dikirim ke Speech-to-Text. Rekam jawaban yang lebih singkat lalu coba lagi.",
+        },
+        { status: 413 }
+      );
+    }
+
+    // Whitelist tipe audio; parameter MIME (mis. ";codecs=opus") diabaikan.
+    const mime = (audio.type || "").split(";")[0].trim().toLowerCase();
+    const ext = MIME_AUDIO_DIIZINKAN[mime];
+    if (!ext) {
+      return NextResponse.json(
+        {
+          success: false,
+          code: "UNSUPPORTED_AUDIO_TYPE",
+          message:
+            "Format audio tidak didukung. Gunakan rekaman berformat webm, ogg, mp4, m4a, wav, mpeg, mp3, atau flac.",
+        },
+        { status: 415 }
+      );
+    }
+
     // Teruskan audio ke Groq (multipart/form-data)
     const groqForm = new FormData();
-    const mime = audio.type || "audio/webm";
-    const ext = mime.includes("mp4") ? "mp4" : mime.includes("ogg") ? "ogg" : "webm";
     groqForm.append("file", audio, `recording.${ext}`);
     groqForm.append("model", process.env.GROQ_STT_MODEL?.trim() || "whisper-large-v3");
     groqForm.append("language", language);

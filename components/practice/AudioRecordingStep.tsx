@@ -6,6 +6,8 @@ import type { CaseStudy } from "@/types";
 import { formatDuration } from "@/lib/communication-helpers";
 
 interface AudioRecordingStepProps {
+  /** false bila consent perekaman/AI belum aktif: rekam dinonaktifkan. */
+  consentLatihanAktif: boolean;
   selectedCase: CaseStudy;
   isRecording: boolean;
   micReady: boolean;
@@ -22,6 +24,7 @@ const WAVE_BAR_HEIGHTS = [
 ];
 
 export function AudioRecordingStep({
+  consentLatihanAktif,
   selectedCase,
   isRecording,
   micReady,
@@ -102,7 +105,8 @@ export function AudioRecordingStep({
           {!isRecording ? (
             <button
               onClick={onStartRecording}
-              className="px-6 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow-lg flex items-center gap-2 transition"
+              disabled={!consentLatihanAktif}
+              className="px-6 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow-lg flex items-center gap-2 transition disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Mic className="w-5 h-5 text-cyan-300" />
               <span>Mulai Rekam Suara</span>

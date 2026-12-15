@@ -21,6 +21,17 @@ export type TestStep = 1 | 2 | 3 | 4;
 export type SttStatus = "idle" | "uploading" | "done" | "error";
 
 /**
+ * Asal teks transkrip yang sedang ditinjau, untuk label yang jujur:
+ * hasil Groq Whisper apa adanya, hasil Whisper yang sudah disunting
+ * pengguna, ketikan manual pengguna, atau belum ada transkrip.
+ */
+export type TranscriptSource =
+  | "whisper"
+  | "whisper-edited"
+  | "manual"
+  | null;
+
+/**
  * Sub-tab pada modal penampil materi pelajaran
  */
 export type LessonSubTab = "video" | "article" | "quiz";

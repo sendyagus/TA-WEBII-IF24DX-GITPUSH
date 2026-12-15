@@ -5,7 +5,7 @@ import { usePracticeFlow } from "@/components/layout/StudentShell";
 import { CommunicationTestTab } from "@/components/practice/CommunicationTestTab";
 
 export default function LatihanPage() {
-  const { caseStudies, user } = useTampilApp();
+  const { caseStudies, user, isLoadingStudent } = useTampilApp();
   const testFlow = usePracticeFlow();
 
   return (
@@ -20,7 +20,9 @@ export default function LatihanPage() {
       recordDuration={testFlow.recordDuration}
       reRecordLeft={testFlow.reRecordLeft}
       transcript={testFlow.transcript}
-      onChangeTranscript={testFlow.setTranscript}
+      onChangeTranscript={testFlow.handleChangeTranscript}
+      transcriptSource={testFlow.transcriptSource}
+      isLoadingStudent={isLoadingStudent}
       audioUrl={testFlow.audioUrl}
       sttStatus={testFlow.sttStatus}
       sttError={testFlow.sttError}

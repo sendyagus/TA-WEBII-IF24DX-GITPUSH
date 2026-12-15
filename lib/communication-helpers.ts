@@ -58,8 +58,23 @@ export function mapStudentDataToUserProfile(
   const aiMax = latestQuota?.kuotaFeedbackDasar ?? 3;
   const aiLeft = Math.max(0, aiMax - (latestQuota?.kuotaFeedbackPakai ?? 0));
 
+  // Consent aktif ditentukan baris TERBARU per tipe (waktu efektif:
+  // revokedAt untuk pencabutan, selain itu grantedAt), sama seperti
+  // gerbang consent di server (lib/consent.ts). Baris lama yang
+  // GRANTED tidak menutupi pencabutan yang lebih baru.
+  const consentTerbaru = new Map<string, { granted: boolean; waktu: number }>();
+  for (const c of publicUser.consents ?? []) {
+    const waktu = new Date(c.revokedAt ?? c.grantedAt).getTime();
+    const sebelumnya = consentTerbaru.get(c.consentType);
+    if (!sebelumnya || waktu >= sebelumnya.waktu) {
+      consentTerbaru.set(c.consentType, {
+        granted: c.status === "GRANTED",
+        waktu,
+      });
+    }
+  }
   const consentMap = new Map(
-    (publicUser.consents ?? []).map((c) => [c.consentType, c.status === "GRANTED"])
+    [...consentTerbaru.entries()].map(([tipe, nilai]) => [tipe, nilai.granted])
   );
 
   return {

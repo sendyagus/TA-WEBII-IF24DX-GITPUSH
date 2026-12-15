@@ -7,10 +7,12 @@ import {
   RotateCcw,
   Sparkles,
 } from "lucide-react";
-import type { SttStatus } from "@/types";
+import type { SttStatus, TranscriptSource } from "@/types";
 
 interface TranscriptReviewStepProps {
   transcript: string;
+  /** Asal transkrip, agar label tidak mengklaim ketikan manual sebagai hasil Whisper. */
+  transcriptSource: TranscriptSource;
   audioUrl: string | null;
   sttStatus: SttStatus;
   sttError: string | null;
@@ -26,6 +28,7 @@ interface TranscriptReviewStepProps {
 
 export function TranscriptReviewStep({
   transcript,
+  transcriptSource,
   audioUrl,
   sttStatus,
   sttError,
@@ -37,19 +40,40 @@ export function TranscriptReviewStep({
   onSubmitAnalysis,
   onRetryTranscribe,
 }: TranscriptReviewStepProps) {
+  // Label jujur sesuai asal teks: hanya hasil STT yang boleh disebut
+  // hasil Groq Whisper; ketikan manual disebut ketikan manual.
+  const labelSumber =
+    transcriptSource === "whisper"
+      ? "Transkripsi dari Groq Whisper (Read/Edit):"
+      : transcriptSource === "whisper-edited"
+        ? "Transkripsi Groq Whisper yang sudah Anda sunting (Read/Edit):"
+        : transcriptSource === "manual"
+          ? "Transkrip ketikan manual Anda (bukan hasil Whisper):"
+          : "Transkrip (Read/Edit):";
+  const judulLangkah =
+    transcriptSource === "manual"
+      ? "Periksa Transkrip Manual"
+      : "Periksa Hasil Speech-to-Text";
+  const deskripsiLangkah =
+    transcriptSource === "whisper"
+      ? "Transkripsi di bawah dihasilkan dari audio Anda via Groq Whisper STT. Anda dapat menyesuaikan teks sebelum rumus Communication Index dihitung."
+      : transcriptSource === "whisper-edited"
+        ? "Transkripsi awal dihasilkan dari audio Anda via Groq Whisper STT dan sudah Anda sunting; teks yang dianalisis adalah versi suntingan Anda."
+        : transcriptSource === "manual"
+          ? "Teks di bawah adalah ketikan manual Anda, bukan hasil Groq Whisper. Periksa kembali sebelum rumus Communication Index dihitung."
+          : "Belum ada transkrip dari Groq Whisper. Selesaikan rekaman/STT, atau ketik transkrip secara manual di bawah sebelum rumus Communication Index dihitung.";
   return (
     <div className="card-tampil p-6 sm:p-8 space-y-6">
       <div className="border-b border-slate-200 pb-4">
         <span className="text-xs font-bold uppercase tracking-wider text-indigo-600">
-          Langkah 3: Review Transkripsi STT (PRD Bagian 10.11)
+          {transcriptSource === "manual"
+            ? "Langkah 3: Review Transkrip Manual"
+            : "Langkah 3: Review Transkripsi STT (PRD Bagian 10.11)"}
         </span>
         <h2 className="text-xl sm:text-2xl font-bold text-slate-900 mt-1">
-          Periksa Hasil Speech-to-Text
+          {judulLangkah}
         </h2>
-        <p className="text-xs text-slate-600 mt-1">
-          Transkripsi dihasilkan dari audio Anda via Groq Whisper STT. Anda
-          dapat menyesuaikan teks sebelum rumus Communication Index dihitung.
-        </p>
+        <p className="text-xs text-slate-600 mt-1">{deskripsiLangkah}</p>
       </div>
 
       {/* Status STT */}
@@ -122,7 +146,7 @@ export function TranscriptReviewStep({
       <div className="space-y-2">
         <label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
           <FileText className="w-4 h-4 text-indigo-600" />
-          <span>Transkripsi Ucapan (Read/Edit):</span>
+          <span>{labelSumber}</span>
         </label>
         <textarea
           rows={4}

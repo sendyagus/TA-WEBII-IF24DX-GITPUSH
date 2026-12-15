@@ -1,11 +1,14 @@
 "use client";
 
 import type { RefObject } from "react";
+import Link from "next/link";
+import { AlertCircle } from "lucide-react";
 import type {
   CalculatedResult,
   CaseStudy,
   SttStatus,
   TestStep,
+  TranscriptSource,
   UserProfileState,
 } from "@/types";
 import { CaseSelectionStep } from "./CaseSelectionStep";
@@ -25,6 +28,9 @@ interface CommunicationTestTabProps {
   reRecordLeft: number;
   transcript: string;
   onChangeTranscript: (value: string) => void;
+  transcriptSource: TranscriptSource;
+  /** Data siswa (termasuk consent) masih dimuat dari server. */
+  isLoadingStudent: boolean;
   audioUrl: string | null;
   sttStatus: SttStatus;
   sttError: string | null;
@@ -63,6 +69,8 @@ export function CommunicationTestTab({
   reRecordLeft,
   transcript,
   onChangeTranscript,
+  transcriptSource,
+  isLoadingStudent,
   audioUrl,
   sttStatus,
   sttError,
@@ -82,9 +90,37 @@ export function CommunicationTestTab({
 }: CommunicationTestTabProps) {
   const selectedCase =
     caseStudies.find((c) => c.id === selectedCaseId) || caseStudies[0];
+  // Consent latihan aktif hanya bila izin perekaman suara DAN izin
+  // pemrosesan AI pihak ketiga sama-sama aktif (sama seperti gerbang
+  // server). Selama data masih dimuat, jangan tampilkan peringatan
+  // palsu dari state awal yang kosong.
+  const consentLatihanAktif = user.consents.voice && user.consents.ai;
+  const tampilkanPeringatanConsent = !isLoadingStudent && !consentLatihanAktif;
 
   return (
     <div className="space-y-6">
+      {tampilkanPeringatanConsent && (
+        <div className="flex items-start gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs sm:text-sm text-amber-900">
+          <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="font-bold">Persetujuan latihan belum aktif</p>
+            <p>
+              {!user.consents.voice && !user.consents.ai
+                ? "Izin perekaman suara dan izin pemrosesan AI pihak ketiga (Groq) belum aktif, sehingga Anda belum dapat merekam atau mengirim hasil latihan."
+                : !user.consents.voice
+                  ? "Izin perekaman suara belum aktif, sehingga Anda belum dapat merekam atau mengirim hasil latihan."
+                  : "Izin pemrosesan AI pihak ketiga (Groq) belum aktif, sehingga Anda belum dapat merekam atau mengirim hasil latihan."}
+            </p>
+            <p>
+              Aktifkan kembali persetujuan tersebut di{" "}
+              <Link href="/profil" className="font-bold underline">
+                halaman Profil
+              </Link>{" "}
+              sebelum merekam.
+            </p>
+          </div>
+        </div>
+      )}
       {/* STEP INDICATOR */}
       <div className="grid grid-cols-4 gap-2 bg-white p-2 rounded-2xl border border-slate-200 text-center text-xs font-bold">
         {STEP_LABELS.map((item) => (
@@ -114,6 +150,7 @@ export function CommunicationTestTab({
       {/* STEP 2: REKAM SUARA */}
       {testStep === 2 && selectedCase && (
         <AudioRecordingStep
+          consentLatihanAktif={consentLatihanAktif}
           selectedCase={selectedCase}
           isRecording={isRecording}
           micReady={micReady}
@@ -130,6 +167,7 @@ export function CommunicationTestTab({
       {testStep === 3 && (
         <TranscriptReviewStep
           transcript={transcript}
+          transcriptSource={transcriptSource}
           audioUrl={audioUrl}
           sttStatus={sttStatus}
           sttError={sttError}

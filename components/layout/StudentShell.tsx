@@ -23,7 +23,7 @@ export function StudentShell({ children }: { children: ReactNode }) {
 
   return (
     <PracticeContext.Provider value={testFlow}>
-      <div className="flex-1 flex w-full p-5 gap-6">
+      <div className="flex-1 flex flex-col lg:flex-row w-full p-4 sm:p-5 gap-4 lg:gap-6">
         <StudentSidebar
           user={user}
           completedLessonsCount={completedLessonsCount}

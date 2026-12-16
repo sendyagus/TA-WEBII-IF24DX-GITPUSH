@@ -21,7 +21,17 @@ export function StudentSidebar({
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);
-  const initial = user.nama.trim().charAt(0).toUpperCase() || "P";
+
+  const displayName = user.nama.trim() || "Mahasiswa TAMPIL";
+  const initial = displayName.charAt(0).toUpperCase() || "M";
+  const age =
+    user.birthYear > 1900 ? new Date().getFullYear() - user.birthYear : null;
+  const profileSubtitle = [
+    user.status.trim() || "Peserta",
+    age !== null && age > 0 ? `${age} thn` : null,
+  ]
+    .filter(Boolean)
+    .join(" • ");
 
   async function handleLogout() {
     setLoggingOut(true);
@@ -49,44 +59,58 @@ export function StudentSidebar({
   const isProfilActive = pathname.startsWith("/profil");
 
   return (
-    <aside className="flex flex-col w-72 shrink-0 gap-5 sticky top-[76px] self-start max-h-[calc(100vh-88px)] overflow-y-auto">
-      <div className="card-tampil p-5 flex flex-col gap-4">
-        <div className="flex items-center gap-3 pb-4 border-b border-slate-200">
-          <div className="w-11 h-11 rounded-2xl bg-tampil-primary-grad text-white flex items-center justify-center font-bold text-lg shadow-sm">
-            {initial}
+    <aside className="flex flex-col w-full lg:w-72 shrink-0 gap-4 lg:gap-5 lg:sticky lg:top-[76px] lg:self-start lg:max-h-[calc(100vh-88px)] lg:overflow-y-auto">
+      <div className="card-tampil p-4 sm:p-5 flex flex-col gap-3.5 sm:gap-4">
+        <div className="flex items-center justify-between gap-3 pb-3 sm:pb-4 border-b border-slate-200">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-tampil-primary-grad text-white flex items-center justify-center font-bold text-base sm:text-lg shadow-sm shrink-0">
+              {initial}
+            </div>
+            <div className="min-w-0">
+              <h2 className="font-bold text-sm text-slate-900 truncate">
+                {displayName}
+              </h2>
+              <p className="text-xs text-slate-500 truncate">
+                {profileSubtitle}
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <h2 className="font-bold text-sm text-slate-900 truncate">
-              {user.nama}
-            </h2>
-            <p className="text-xs text-slate-500 truncate">
-              {user.status} • {2026 - user.birthYear} thn
-            </p>
-          </div>
+
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={loggingOut}
+            className="lg:hidden inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 transition disabled:opacity-60 shrink-0"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>{loggingOut ? "Keluar…" : "Keluar"}</span>
+          </button>
         </div>
 
-        <nav className="flex flex-col gap-1.5" aria-label="Navigasi Utama">
+        <nav
+          className="flex flex-row lg:flex-col gap-1.5 overflow-x-auto pb-1 lg:pb-0"
+          aria-label="Navigasi Utama"
+        >
           <Link
             href="/dashboard"
-            className={`flex items-center gap-3 px-4 py-3 rounded-2xl font-semibold text-sm transition ${
+            className={`flex items-center gap-2.5 lg:gap-3 px-3.5 lg:px-4 py-2.5 lg:py-3 rounded-2xl font-semibold text-xs sm:text-sm whitespace-nowrap shrink-0 transition ${
               isHomeActive
                 ? "bg-indigo-600 text-white shadow-sm"
                 : "text-slate-700 hover:bg-indigo-50"
             }`}
           >
-            <Home className="w-5 h-5" />
+            <Home className="w-4 h-4 lg:w-5 lg:h-5" />
             <span>Home</span>
           </Link>
           <Link
             href="/materi"
-            className={`flex items-center justify-between px-4 py-3 rounded-2xl font-semibold text-sm transition ${
+            className={`flex items-center justify-between gap-2 px-3.5 lg:px-4 py-2.5 lg:py-3 rounded-2xl font-semibold text-xs sm:text-sm whitespace-nowrap shrink-0 transition ${
               isMateriActive
                 ? "bg-indigo-600 text-white shadow-sm"
                 : "text-slate-700 hover:bg-indigo-50"
             }`}
           >
-            <div className="flex items-center gap-3">
-              <Map className="w-5 h-5" />
+            <div className="flex items-center gap-2.5 lg:gap-3">
               <span>Roadmap Belajar</span>
             </div>
             <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
@@ -95,14 +119,14 @@ export function StudentSidebar({
           </Link>
           <Link
             href="/latihan"
-            className={`flex items-center justify-between px-4 py-3 rounded-2xl font-semibold text-sm transition ${
+            className={`flex items-center justify-between gap-2 px-3.5 lg:px-4 py-2.5 lg:py-3 rounded-2xl font-semibold text-xs sm:text-sm whitespace-nowrap shrink-0 transition ${
               isLatihanActive
                 ? "bg-indigo-600 text-white shadow-sm"
                 : "text-slate-700 hover:bg-indigo-50"
             }`}
           >
-            <div className="flex items-center gap-3">
-              <Mic className="w-5 h-5" />
+            <div className="flex items-center gap-2.5 lg:gap-3">
+              <Mic className="w-4 h-4 lg:w-5 lg:h-5" />
               <span>Communication Test</span>
             </div>
             <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
@@ -111,27 +135,27 @@ export function StudentSidebar({
           </Link>
           <Link
             href="/riwayat"
-            className={`flex items-center justify-between px-4 py-3 rounded-2xl font-semibold text-sm transition ${
+            className={`flex items-center justify-between gap-2 px-3.5 lg:px-4 py-2.5 lg:py-3 rounded-2xl font-semibold text-xs sm:text-sm whitespace-nowrap shrink-0 transition ${
               isRiwayatActive
                 ? "bg-indigo-600 text-white shadow-sm"
                 : "text-slate-700 hover:bg-indigo-50"
             }`}
           >
-            <div className="flex items-center gap-3">
-              <TrendingUp className="w-5 h-5" />
+            <div className="flex items-center gap-2.5 lg:gap-3">
+              <TrendingUp className="w-4 h-4 lg:w-5 lg:h-5" />
               <span>Retest &amp; Progress</span>
             </div>
             <span className="w-2.5 h-2.5 rounded-full bg-cyan-500"></span>
           </Link>
           <Link
             href="/profil"
-            className={`flex items-center gap-3 px-4 py-3 rounded-2xl font-semibold text-sm transition ${
+            className={`flex items-center gap-2.5 lg:gap-3 px-3.5 lg:px-4 py-2.5 lg:py-3 rounded-2xl font-semibold text-xs sm:text-sm whitespace-nowrap shrink-0 transition ${
               isProfilActive
                 ? "bg-indigo-600 text-white shadow-sm"
                 : "text-slate-700 hover:bg-indigo-50"
             }`}
           >
-            <UserCog className="w-5 h-5" />
+            <UserCog className="w-4 h-4 lg:w-5 lg:h-5" />
             <span>Profil &amp; Privasi</span>
           </Link>
         </nav>
@@ -140,7 +164,7 @@ export function StudentSidebar({
           type="button"
           onClick={handleLogout}
           disabled={loggingOut}
-          className="flex w-full items-center gap-3 rounded-2xl border-t border-slate-200 px-4 py-3 pt-4 text-sm font-semibold text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
+          className="hidden lg:flex w-full items-center gap-3 rounded-2xl border-t border-slate-200 px-4 py-3 pt-4 text-sm font-semibold text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <LogOut className="w-5 h-5" />
           <span>{loggingOut ? "Keluar…" : "Keluar"}</span>
@@ -152,8 +176,8 @@ export function StudentSidebar({
         )}
       </div>
 
-      {/* Daily Quota Card */}
-      <div className="card-tampil p-5 flex flex-col gap-3.5">
+      {/* Daily Quota Card (Desktop Sidebar) */}
+      <div className="hidden lg:flex card-tampil p-5 flex-col gap-3.5">
         <div className="flex items-center justify-between">
           <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
             Kuota Harian

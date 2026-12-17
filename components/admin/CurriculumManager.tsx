@@ -745,6 +745,70 @@ export function CurriculumManager({
               </div>
             </form>
           )}
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-500 font-semibold">
+                  <th className="py-2.5 px-3">Pertanyaan</th>
+                  <th className="py-2.5 px-3">Materi Kuis</th>
+                  <th className="py-2.5 px-3">Jawaban Benar</th>
+                  <th className="py-2.5 px-3">Status</th>
+                  <th className="py-2.5 px-3">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-700">
+                {quizQuestions.map((soal) => (
+                  <tr key={soal.id}>
+                    <td className="py-2.5 px-3 font-semibold">{soal.pertanyaan}</td>
+                    <td className="py-2.5 px-3">
+                      {materials.find((m) => m.id === soal.materialId)?.judul ??
+                        "(materi tidak ditemukan)"}
+                    </td>
+                    <td className="py-2.5 px-3">
+                      {soal.opsi?.[soal.jawabanBenar ?? 0] ?? "-"}
+                      <span className="text-slate-500">
+                        {" "}
+                        (dari {soal.opsi?.length ?? 0} opsi)
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3">{soal.status ?? "DRAFT"}</td>
+                    <td className="py-2.5 px-3">
+                      <RowActions
+                        busy={busy !== null}
+                        onDelete={() =>
+                          onDelete("quiz-questions", soal.id, soal.pertanyaan)
+                        }
+                        onEdit={() => {
+                          setQuizForm({
+                            id: soal.id,
+                            materialId: soal.materialId,
+                            pertanyaan: soal.pertanyaan,
+                            opsi:
+                              soal.opsi && soal.opsi.length >= 2
+                                ? [...soal.opsi]
+                                : ["", ""],
+                            jawabanBenar: soal.jawabanBenar ?? 0,
+                            penjelasan: soal.penjelasan ?? "",
+                            status: soal.status ?? "DRAFT",
+                          });
+                          setOpenQuizForm(true);
+                        }}
+                      />
+                    </td>
+                  </tr>
+                ))}
+                {!isLoading && quizQuestions.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="py-4 px-3 text-slate-500">
+                      Belum ada soal kuis. Klik &quot;Tambah Soal kuis&quot; untuk
+                      membuat yang pertama.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
     </>
   );

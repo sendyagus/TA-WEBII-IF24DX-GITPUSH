@@ -190,6 +190,26 @@ function reqKeyPoints(body: Record<string, unknown>) {
   });
 }
 
+function reqOpsi(body: Record<string, unknown>): string[] {
+  const value = body.opsi;
+  if (!Array.isArray(value) || value.length < 2 || value.length > 6) {
+    throw new ValidationError(
+      'Field "Opsi jawaban" wajib berisi 2 sampai 6 opsi.'
+    );
+  }
+  const opsi = value.map((item, index) => {
+    if (typeof item !== "string" || item.trim() === "") {
+      throw new ValidationError(`Opsi jawaban ke-${index + 1} tidak boleh kosong.`);
+    }
+    return item.trim();
+  });
+  const seen = new Set(opsi.map((o) => o.toLowerCase()));
+  if (seen.size !== opsi.length) {
+    throw new ValidationError("Opsi jawaban tidak boleh ada yang sama persis.");
+  }
+  return opsi;
+}
+
 // --- Payload per resource (sudah tervalidasi, siap ke Prisma) --------------
 
 type UnitData = { nama: string; konteks: string; urutan: number; status: ContentStatus };
@@ -292,15 +312,23 @@ function parsePayload(resource: AdminResource, body: Record<string, unknown>) {
       }
       return materi;
     }
-    case "quiz-questions":
+    case "quiz-questions": {
+      const opsi = reqOpsi(body);
+      const jawabanBenar = reqInt(body, "jawabanBenar", "Jawaban benar", 0);
+      if (jawabanBenar >= opsi.length) {
+        throw new ValidationError(
+          `Jawaban benar harus menunjuk salah satu dari ${opsi.length} opsi yang ada.`
+        );
+      }
       return {
         materialId: reqString(body, "materialId", "Materi kuis"),
         pertanyaan: reqString(body, "pertanyaan", "Pertanyaan"),
-        opsi: (Array.isArray(body.opsi) ? body.opsi : []) as Prisma.InputJsonValue,
-        jawabanBenar: reqInt(body, "jawabanBenar", "Jawaban benar", 0),
+        opsi: opsi as unknown as Prisma.InputJsonValue,
+        jawabanBenar,
         penjelasan: optString(body, "penjelasan", "Penjelasan"),
         status: reqEnum(body, "status", "Status", CONTENT_STATUSES),
       } satisfies QuizQuestionData;
+    }
     case "case-studies":
       return {
         judul: reqString(body, "judul", "Judul studi kasus"),
@@ -330,10 +358,12 @@ async function checkForeignKeys(
   if (resource === "quiz-questions") {
     const material = await prisma.learningMaterial.findUnique({
       where: { id: (data as QuizQuestionData).materialId },
-      select: { id: true },
+      select: { id: true, tipe: true },
     });
     if (!material)
       return "Materi kuis yang dipilih tidak ditemukan. Muat ulang data lalu coba lagi.";
+    if (material.tipe !== "KUIS")
+      return "Soal hanya bisa ditambahkan ke materi bertipe Kuis.";
   }
   if (resource === "materials") {
     const lesson = await prisma.lesson.findUnique({
@@ -434,15 +464,23 @@ export async function createResource(
           data: data as MaterialData,
         });
         break;
-      case "quiz-questions":
+      case "quiz-questions": {
+      const opsi = reqOpsi(body);
+      const jawabanBenar = reqInt(body, "jawabanBenar", "Jawaban benar", 0);
+      if (jawabanBenar >= opsi.length) {
+        throw new ValidationError(
+          `Jawaban benar harus menunjuk salah satu dari ${opsi.length} opsi yang ada.`
+        );
+      }
       return {
         materialId: reqString(body, "materialId", "Materi kuis"),
         pertanyaan: reqString(body, "pertanyaan", "Pertanyaan"),
-        opsi: (Array.isArray(body.opsi) ? body.opsi : []) as Prisma.InputJsonValue,
-        jawabanBenar: reqInt(body, "jawabanBenar", "Jawaban benar", 0),
+        opsi: opsi as unknown as Prisma.InputJsonValue,
+        jawabanBenar,
         penjelasan: optString(body, "penjelasan", "Penjelasan"),
         status: reqEnum(body, "status", "Status", CONTENT_STATUSES),
       } satisfies QuizQuestionData;
+    }
     case "case-studies":
         created = await prisma.caseStudy.create({
           data: { ...(data as CaseStudyData), createdById: adminId },
@@ -493,15 +531,23 @@ export async function updateResource(
           data: data as MaterialData,
         });
         break;
-      case "quiz-questions":
+      case "quiz-questions": {
+      const opsi = reqOpsi(body);
+      const jawabanBenar = reqInt(body, "jawabanBenar", "Jawaban benar", 0);
+      if (jawabanBenar >= opsi.length) {
+        throw new ValidationError(
+          `Jawaban benar harus menunjuk salah satu dari ${opsi.length} opsi yang ada.`
+        );
+      }
       return {
         materialId: reqString(body, "materialId", "Materi kuis"),
         pertanyaan: reqString(body, "pertanyaan", "Pertanyaan"),
-        opsi: (Array.isArray(body.opsi) ? body.opsi : []) as Prisma.InputJsonValue,
-        jawabanBenar: reqInt(body, "jawabanBenar", "Jawaban benar", 0),
+        opsi: opsi as unknown as Prisma.InputJsonValue,
+        jawabanBenar,
         penjelasan: optString(body, "penjelasan", "Penjelasan"),
         status: reqEnum(body, "status", "Status", CONTENT_STATUSES),
       } satisfies QuizQuestionData;
+    }
     case "case-studies":
         updated = await prisma.caseStudy.update({
           where: { id },
@@ -530,15 +576,23 @@ export async function deleteResource(resource: AdminResource, id: string) {
       case "materials":
         await prisma.learningMaterial.delete({ where: { id } });
         break;
-      case "quiz-questions":
+      case "quiz-questions": {
+      const opsi = reqOpsi(body);
+      const jawabanBenar = reqInt(body, "jawabanBenar", "Jawaban benar", 0);
+      if (jawabanBenar >= opsi.length) {
+        throw new ValidationError(
+          `Jawaban benar harus menunjuk salah satu dari ${opsi.length} opsi yang ada.`
+        );
+      }
       return {
         materialId: reqString(body, "materialId", "Materi kuis"),
         pertanyaan: reqString(body, "pertanyaan", "Pertanyaan"),
-        opsi: (Array.isArray(body.opsi) ? body.opsi : []) as Prisma.InputJsonValue,
-        jawabanBenar: reqInt(body, "jawabanBenar", "Jawaban benar", 0),
+        opsi: opsi as unknown as Prisma.InputJsonValue,
+        jawabanBenar,
         penjelasan: optString(body, "penjelasan", "Penjelasan"),
         status: reqEnum(body, "status", "Status", CONTENT_STATUSES),
       } satisfies QuizQuestionData;
+    }
     case "case-studies":
         await prisma.caseStudy.delete({ where: { id } });
         break;

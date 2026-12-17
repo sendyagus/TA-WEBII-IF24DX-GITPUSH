@@ -197,7 +197,7 @@ export function CurriculumManager({
                 <input required value={unitForm.konteks} onChange={(e) => setUnitForm({ ...unitForm, konteks: e.target.value })} placeholder="Daily Communication / Peer Communication / Public Speaking" className={inputClass} />
               </Field>
               <Field label="Urutan *" hint="Nomor urut tampil ke mahasiswa. Harus unik, tidak boleh sama dengan unit lain.">
-                <input required type="number" min={1} step={1} value={unitForm.urutan} onChange={(e) => setUnitForm({ ...unitForm, urutan: e.target.value })} className={inputClass} />
+                <input required type="number" min={1} max={100} step={1} value={unitForm.urutan} onChange={(e) => setUnitForm({ ...unitForm, urutan: e.target.value })} className={inputClass} />
               </Field>
               <Field label="Status *" hint="Draft belum tampil ke mahasiswa, Published sudah terbit.">
                 <StatusSelect value={unitForm.status} onChange={(v) => setUnitForm({ ...unitForm, status: v })} />
@@ -269,7 +269,7 @@ export function CurriculumManager({
                 <input required value={lessonForm.judul} onChange={(e) => setLessonForm({ ...lessonForm, judul: e.target.value })} placeholder="mis. Mengurangi Kata Pengisi" className={inputClass} />
               </Field>
               <Field label="Urutan di dalam unit *" hint="Urutan lesson di dalam unitnya. Harus unik di unit yang sama, lesson terkunci sampai lesson sebelumnya selesai.">
-                <input required type="number" min={1} step={1} value={lessonForm.urutan} onChange={(e) => setLessonForm({ ...lessonForm, urutan: e.target.value })} className={inputClass} />
+                <input required type="number" min={1} max={100} step={1} value={lessonForm.urutan} onChange={(e) => setLessonForm({ ...lessonForm, urutan: e.target.value })} className={inputClass} />
               </Field>
               <Field label="Target aspek CI *" hint="Aspek Communication Index yang dilatih lesson ini.">
                 <select required value={lessonForm.targetAspek} onChange={(e) => setLessonForm({ ...lessonForm, targetAspek: e.target.value })} className={inputClass}>
@@ -389,6 +389,7 @@ export function CurriculumManager({
                   required
                   type="number"
                   min={0}
+                  max={500}
                   step={1}
                   value={materialForm.xpReward}
                   onChange={(e) =>

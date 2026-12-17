@@ -226,14 +226,14 @@ function parsePayload(resource: AdminResource, body: Record<string, unknown>) {
       return {
         nama: reqString(body, "nama", "Nama unit"),
         konteks: reqString(body, "konteks", "Konteks"),
-        urutan: reqInt(body, "urutan", "Urutan", 1),
+        urutan: reqInt(body, "urutan", "Urutan", 1, 100),
         status: reqEnum(body, "status", "Status", CONTENT_STATUSES),
       } satisfies UnitData;
     case "lessons":
       return {
         unitId: reqString(body, "unitId", "Unit"),
         judul: reqString(body, "judul", "Judul lesson"),
-        urutan: reqInt(body, "urutan", "Urutan", 1),
+        urutan: reqInt(body, "urutan", "Urutan", 1, 100),
         targetAspek: reqEnum(body, "targetAspek", "Target aspek", ASPECTS),
         status: reqEnum(body, "status", "Status", CONTENT_STATUSES),
       } satisfies LessonData;
@@ -245,7 +245,7 @@ function parsePayload(resource: AdminResource, body: Record<string, unknown>) {
         deskripsi: optString(body, "deskripsi", "Deskripsi"),
         contentUrl: optString(body, "contentUrl", "URL konten"),
         isiArtikel: optString(body, "isiArtikel", "Isi artikel"),
-        xpReward: reqInt(body, "xpReward", "XP reward", 0),
+        xpReward: reqInt(body, "xpReward", "XP reward", 0, 500),
         isRequired: reqBoolean(body, "isRequired", "Wajib dikerjakan"),
         status: reqEnum(body, "status", "Status", CONTENT_STATUSES),
       } satisfies MaterialData;

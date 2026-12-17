@@ -5,12 +5,13 @@ import { getSessionAdmin } from "@/lib/auth";
 import { normalizeKeyPoints } from "@/lib/api-normalizers";
 
 // Helper bersama untuk CRUD konten admin.
-// Resource yang didukung persis empat: case-studies, units, lessons, materials.
+// Resource yang didukung: case-studies, units, lessons, materials, quiz-questions.
 export const ADMIN_RESOURCES = [
   "case-studies",
   "units",
   "lessons",
   "materials",
+  "quiz-questions",
 ] as const;
 export type AdminResource = (typeof ADMIN_RESOURCES)[number];
 
@@ -19,6 +20,7 @@ export const RESOURCE_LABEL: Record<AdminResource, string> = {
   units: "Unit",
   lessons: "Lesson",
   materials: "Materi",
+  "quiz-questions": "Soal kuis",
 };
 
 const CONTENT_STATUSES = ["DRAFT", "PUBLISHED", "UNPUBLISHED"] as const;
@@ -209,6 +211,14 @@ type MaterialData = {
   isRequired: boolean;
   status: ContentStatus;
 };
+type QuizQuestionData = {
+  materialId: string;
+  pertanyaan: string;
+  opsi: Prisma.InputJsonValue;
+  jawabanBenar: number;
+  penjelasan: string | null;
+  status: ContentStatus;
+};
 type CaseStudyData = {
   judul: string;
   konteks: string;
@@ -282,6 +292,15 @@ function parsePayload(resource: AdminResource, body: Record<string, unknown>) {
       }
       return materi;
     }
+    case "quiz-questions":
+      return {
+        materialId: reqString(body, "materialId", "Materi kuis"),
+        pertanyaan: reqString(body, "pertanyaan", "Pertanyaan"),
+        opsi: (Array.isArray(body.opsi) ? body.opsi : []) as Prisma.InputJsonValue,
+        jawabanBenar: reqInt(body, "jawabanBenar", "Jawaban benar", 0),
+        penjelasan: optString(body, "penjelasan", "Penjelasan"),
+        status: reqEnum(body, "status", "Status", CONTENT_STATUSES),
+      } satisfies QuizQuestionData;
     case "case-studies":
       return {
         judul: reqString(body, "judul", "Judul studi kasus"),
@@ -307,6 +326,14 @@ async function checkForeignKeys(
       select: { id: true },
     });
     if (!unit) return "Unit yang dipilih tidak ditemukan. Muat ulang data lalu coba lagi.";
+  }
+  if (resource === "quiz-questions") {
+    const material = await prisma.learningMaterial.findUnique({
+      where: { id: (data as QuizQuestionData).materialId },
+      select: { id: true },
+    });
+    if (!material)
+      return "Materi kuis yang dipilih tidak ditemukan. Muat ulang data lalu coba lagi.";
   }
   if (resource === "materials") {
     const lesson = await prisma.lesson.findUnique({
@@ -407,7 +434,16 @@ export async function createResource(
           data: data as MaterialData,
         });
         break;
-      case "case-studies":
+      case "quiz-questions":
+      return {
+        materialId: reqString(body, "materialId", "Materi kuis"),
+        pertanyaan: reqString(body, "pertanyaan", "Pertanyaan"),
+        opsi: (Array.isArray(body.opsi) ? body.opsi : []) as Prisma.InputJsonValue,
+        jawabanBenar: reqInt(body, "jawabanBenar", "Jawaban benar", 0),
+        penjelasan: optString(body, "penjelasan", "Penjelasan"),
+        status: reqEnum(body, "status", "Status", CONTENT_STATUSES),
+      } satisfies QuizQuestionData;
+    case "case-studies":
         created = await prisma.caseStudy.create({
           data: { ...(data as CaseStudyData), createdById: adminId },
         });
@@ -457,7 +493,16 @@ export async function updateResource(
           data: data as MaterialData,
         });
         break;
-      case "case-studies":
+      case "quiz-questions":
+      return {
+        materialId: reqString(body, "materialId", "Materi kuis"),
+        pertanyaan: reqString(body, "pertanyaan", "Pertanyaan"),
+        opsi: (Array.isArray(body.opsi) ? body.opsi : []) as Prisma.InputJsonValue,
+        jawabanBenar: reqInt(body, "jawabanBenar", "Jawaban benar", 0),
+        penjelasan: optString(body, "penjelasan", "Penjelasan"),
+        status: reqEnum(body, "status", "Status", CONTENT_STATUSES),
+      } satisfies QuizQuestionData;
+    case "case-studies":
         updated = await prisma.caseStudy.update({
           where: { id },
           data: data as CaseStudyData,
@@ -485,7 +530,16 @@ export async function deleteResource(resource: AdminResource, id: string) {
       case "materials":
         await prisma.learningMaterial.delete({ where: { id } });
         break;
-      case "case-studies":
+      case "quiz-questions":
+      return {
+        materialId: reqString(body, "materialId", "Materi kuis"),
+        pertanyaan: reqString(body, "pertanyaan", "Pertanyaan"),
+        opsi: (Array.isArray(body.opsi) ? body.opsi : []) as Prisma.InputJsonValue,
+        jawabanBenar: reqInt(body, "jawabanBenar", "Jawaban benar", 0),
+        penjelasan: optString(body, "penjelasan", "Penjelasan"),
+        status: reqEnum(body, "status", "Status", CONTENT_STATUSES),
+      } satisfies QuizQuestionData;
+    case "case-studies":
         await prisma.caseStudy.delete({ where: { id } });
         break;
     }

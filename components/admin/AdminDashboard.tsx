@@ -44,13 +44,14 @@ interface AdminDataExtended {
   recentSessions: RecentSessionItem[];
 }
 
-type Resource = "units" | "lessons" | "materials" | "case-studies";
+type Resource = "units" | "lessons" | "materials" | "case-studies" | "quiz-questions";
 
 const RESOURCE_LABEL: Record<Resource, string> = {
   units: "Unit",
   lessons: "Lesson",
   materials: "Materi",
   "case-studies": "Studi kasus",
+  "quiz-questions": "Soal kuis",
 };
 
 // Poin kunci <-> teks sederhana: satu baris "Label: kata1, kata2"

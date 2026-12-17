@@ -237,8 +237,8 @@ function parsePayload(resource: AdminResource, body: Record<string, unknown>) {
         targetAspek: reqEnum(body, "targetAspek", "Target aspek", ASPECTS),
         status: reqEnum(body, "status", "Status", CONTENT_STATUSES),
       } satisfies LessonData;
-    case "materials":
-      return {
+    case "materials": {
+      const materi = {
         lessonId: reqString(body, "lessonId", "Lesson"),
         judul: reqString(body, "judul", "Judul materi"),
         tipe: reqEnum(body, "tipe", "Tipe materi", MATERIAL_TYPES),
@@ -249,6 +249,39 @@ function parsePayload(resource: AdminResource, body: Record<string, unknown>) {
         isRequired: reqBoolean(body, "isRequired", "Wajib dikerjakan"),
         status: reqEnum(body, "status", "Status", CONTENT_STATUSES),
       } satisfies MaterialData;
+      // Materi terbit harus bisa dibuka mahasiswa: Video wajib URL valid,
+      // Artikel wajib ada isinya. Draft boleh belum lengkap.
+      if (materi.status === "PUBLISHED" && materi.tipe === "VIDEO") {
+        if (!materi.contentUrl) {
+          throw new ValidationError(
+            "Materi Video yang diterbitkan wajib punya URL konten. Isi URL-nya atau simpan sebagai Draft."
+          );
+        }
+        let url: URL;
+        try {
+          url = new URL(materi.contentUrl);
+        } catch {
+          throw new ValidationError(
+            "URL konten materi Video tidak valid. Gunakan alamat lengkap, mis. https://..."
+          );
+        }
+        if (url.protocol !== "http:" && url.protocol !== "https:") {
+          throw new ValidationError(
+            "URL konten materi Video harus diawali http:// atau https://."
+          );
+        }
+      }
+      if (
+        materi.status === "PUBLISHED" &&
+        materi.tipe === "ARTIKEL" &&
+        !materi.isiArtikel
+      ) {
+        throw new ValidationError(
+          "Materi Artikel yang diterbitkan wajib punya isi artikel. Isi teksnya atau simpan sebagai Draft."
+        );
+      }
+      return materi;
+    }
     case "case-studies":
       return {
         judul: reqString(body, "judul", "Judul studi kasus"),

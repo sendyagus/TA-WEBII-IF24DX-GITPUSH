@@ -268,10 +268,10 @@ export function CurriculumManager({
               <Field label="Judul lesson *">
                 <input required value={lessonForm.judul} onChange={(e) => setLessonForm({ ...lessonForm, judul: e.target.value })} placeholder="mis. Mengurangi Kata Pengisi" className={inputClass} />
               </Field>
-              <Field label="Urutan di dalam unit *">
+              <Field label="Urutan di dalam unit *" hint="Urutan lesson di dalam unitnya. Harus unik di unit yang sama, lesson terkunci sampai lesson sebelumnya selesai.">
                 <input required type="number" min={1} step={1} value={lessonForm.urutan} onChange={(e) => setLessonForm({ ...lessonForm, urutan: e.target.value })} className={inputClass} />
               </Field>
-              <Field label="Target aspek CI *">
+              <Field label="Target aspek CI *" hint="Aspek Communication Index yang dilatih lesson ini.">
                 <select required value={lessonForm.targetAspek} onChange={(e) => setLessonForm({ ...lessonForm, targetAspek: e.target.value })} className={inputClass}>
                   {ASPECT_OPTIONS.map((o) => (<option key={o.value} value={o.value}>{o.label}</option>))}
                 </select>

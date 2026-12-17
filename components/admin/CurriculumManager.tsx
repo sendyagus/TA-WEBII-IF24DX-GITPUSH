@@ -35,6 +35,14 @@ function aspectLabel(value: string): string {
   return ASPECT_OPTIONS.find((o) => o.value === value)?.label ?? value;
 }
 
+// Nomor urutan terkecil yang belum dipakai, untuk usulan awal form tambah.
+function nextUrutan(used: number[]): string {
+  const taken = new Set(used);
+  let n = 1;
+  while (taken.has(n)) n += 1;
+  return String(n);
+}
+
 interface UnitForm {
   id: string | null;
   nama: string;
@@ -63,18 +71,18 @@ interface MaterialForm {
   status: string;
 }
 
-const emptyUnitForm = (): UnitForm => ({
+const emptyUnitForm = (urutan = "1"): UnitForm => ({
   id: null,
   nama: "",
   konteks: "",
-  urutan: "1",
+  urutan,
   status: "DRAFT",
 });
-const emptyLessonForm = (unitId = ""): LessonForm => ({
+const emptyLessonForm = (unitId = "", urutan = "1"): LessonForm => ({
   id: null,
   unitId,
   judul: "",
-  urutan: "1",
+  urutan,
   targetAspek: "KELANCARAN_JEDA",
   status: "DRAFT",
 });
@@ -260,7 +268,17 @@ export function CurriculumManager({
               className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4"
             >
               <Field label="Unit *">
-                <select required value={lessonForm.unitId} onChange={(e) => setLessonForm({ ...lessonForm, unitId: e.target.value })} className={inputClass}>
+                <select required value={lessonForm.unitId} onChange={(e) => {
+                  const unitId = e.target.value;
+                  setLessonForm({
+                    ...lessonForm,
+                    unitId,
+                    urutan:
+                      lessonForm.id === null
+                        ? nextUrutan(lessons.filter((l) => l.unitId === unitId).map((l) => l.urutan))
+                        : lessonForm.urutan,
+                  });
+                }} className={inputClass}>
                   <option value="" disabled>Pilih unit</option>
                   {units.map((u) => (<option key={u.id} value={u.id}>{u.urutan}. {u.nama}</option>))}
                 </select>

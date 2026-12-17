@@ -131,7 +131,12 @@ interface CurriculumManagerProps {
     id: string | null,
     payload: Record<string, unknown>
   ) => Promise<boolean>;
-  onDelete: (resource: CurriculumResource, id: string, nama: string) => void;
+  onDelete: (
+    resource: CurriculumResource,
+    id: string,
+    nama: string,
+    keterangan?: string
+  ) => void;
 }
 
 export function CurriculumManager({
@@ -559,7 +564,19 @@ export function CurriculumManager({
                     <td className="py-2.5 px-3">
                       <RowActions
                         busy={busy !== null}
-                        onDelete={() => onDelete("materials", material.id, material.judul)}
+                        onDelete={() => {
+                          const jumlahSoal = quizQuestions.filter(
+                            (q) => q.materialId === material.id
+                          ).length;
+                          onDelete(
+                            "materials",
+                            material.id,
+                            material.judul,
+                            jumlahSoal > 0
+                              ? `${jumlahSoal} soal kuis di materi ini ikut terhapus.`
+                              : undefined
+                          );
+                        }}
                         onEdit={() => {
                           setMaterialForm({
                             id: material.id,
@@ -782,7 +799,12 @@ export function CurriculumManager({
                       <RowActions
                         busy={busy !== null}
                         onDelete={() =>
-                          onDelete("quiz-questions", soal.id, soal.pertanyaan)
+                          onDelete(
+                            "quiz-questions",
+                            soal.id,
+                            soal.pertanyaan,
+                            "Soal ini hilang dari kuis mahasiswa."
+                          )
                         }
                         onEdit={() => {
                           setQuizForm({

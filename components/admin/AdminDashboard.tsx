@@ -257,9 +257,16 @@ export function AdminDashboard({
     }
   }
 
-  async function handleDelete(resource: Resource, id: string, nama: string) {
+  async function handleDelete(
+    resource: Resource,
+    id: string,
+    nama: string,
+    keterangan?: string
+  ) {
     const confirmed = window.confirm(
-      `Hapus ${RESOURCE_LABEL[resource].toLowerCase()} "${nama}"? Tindakan ini tidak dapat dibatalkan.`
+      `Hapus ${RESOURCE_LABEL[resource].toLowerCase()} "${nama}"?` +
+        (keterangan ? ` ${keterangan}` : "") +
+        " Tindakan ini tidak dapat dibatalkan."
     );
     if (!confirmed) return;
     await mutate(resource, id, null);

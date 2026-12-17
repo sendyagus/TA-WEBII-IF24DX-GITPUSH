@@ -384,7 +384,7 @@ export function CurriculumManager({
                   ))}
                 </select>
               </Field>
-              <Field label="XP reward *">
+              <Field label="XP reward *" hint="XP yang didapat mahasiswa setelah materi selesai.">
                 <input
                   required
                   type="number"
@@ -407,7 +407,7 @@ export function CurriculumManager({
                   className={inputClass}
                 />
               </Field>
-              <Field label="URL konten (video/tautan)">
+              <Field label="URL konten (video/tautan)" hint="Wajib diisi untuk materi Video yang diterbitkan (Published).">
                 <input
                   value={materialForm.contentUrl}
                   onChange={(e) =>
@@ -418,7 +418,7 @@ export function CurriculumManager({
                 />
               </Field>
               <div className="sm:col-span-2">
-                <Field label="Isi artikel">
+                <Field label="Isi artikel" hint="Wajib diisi untuk materi Artikel yang diterbitkan (Published). Materi Kuis diisi soal lewat bagian Soal Kuis di bawah.">
                   <textarea
                     rows={5}
                     value={materialForm.isiArtikel}

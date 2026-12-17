@@ -5,16 +5,22 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   CheckCircle2,
-  Loader2,
   LogOut,
-  Pencil,
-  Plus,
   RefreshCw,
-  Trash2,
   X,
 } from "lucide-react";
 import { AdminStats } from "./AdminStats";
+import { CurriculumManager } from "./CurriculumManager";
 import { SessionTable } from "./SessionTable";
+import {
+  Field,
+  FormButtons,
+  RowActions,
+  SectionHeader,
+  StatusBadge,
+  StatusSelect,
+  inputClass,
+} from "./admin-ui";
 import type {
   AdminStats as AdminStatsData,
   CaseStudy,
@@ -47,34 +53,6 @@ const RESOURCE_LABEL: Record<Resource, string> = {
   "case-studies": "Studi kasus",
 };
 
-const STATUS_OPTIONS = [
-  { value: "DRAFT", label: "Draft" },
-  { value: "PUBLISHED", label: "Published (terbit)" },
-  { value: "UNPUBLISHED", label: "Unpublished (diturunkan)" },
-];
-
-const ASPECT_OPTIONS = [
-  { value: "KELANCARAN_JEDA", label: "Kelancaran & Jeda" },
-  { value: "KEBERSIHAN_UCAPAN", label: "Kebersihan Ucapan" },
-  { value: "TEMPO", label: "Tempo" },
-  { value: "CAKUPAN_ISI", label: "Cakupan Isi" },
-  { value: "STRUKTUR", label: "Struktur" },
-];
-
-const MATERIAL_TYPE_OPTIONS = [
-  { value: "VIDEO", label: "Video" },
-  { value: "ARTIKEL", label: "Artikel" },
-  { value: "KUIS", label: "Kuis" },
-];
-
-function aspectLabel(value: string): string {
-  return ASPECT_OPTIONS.find((o) => o.value === value)?.label ?? value;
-}
-
-function statusLabel(value?: string): string {
-  return STATUS_OPTIONS.find((o) => o.value === value)?.label ?? value ?? "-";
-}
-
 // Poin kunci <-> teks sederhana: satu baris "Label: kata1, kata2"
 function keyPointsToText(caseStudy: CaseStudy): string {
   return (caseStudy.keyPoints ?? [])
@@ -106,33 +84,6 @@ function parseKeyPointsText(text: string) {
 // State form per resource
 // ---------------------------------------------------------------------------
 
-interface UnitForm {
-  id: string | null;
-  nama: string;
-  konteks: string;
-  urutan: string;
-  status: string;
-}
-interface LessonForm {
-  id: string | null;
-  unitId: string;
-  judul: string;
-  urutan: string;
-  targetAspek: string;
-  status: string;
-}
-interface MaterialForm {
-  id: string | null;
-  lessonId: string;
-  judul: string;
-  tipe: string;
-  deskripsi: string;
-  contentUrl: string;
-  isiArtikel: string;
-  xpReward: string;
-  isRequired: boolean;
-  status: string;
-}
 interface CaseForm {
   id: string | null;
   judul: string;
@@ -145,33 +96,6 @@ interface CaseForm {
   status: string;
 }
 
-const emptyUnitForm = (): UnitForm => ({
-  id: null,
-  nama: "",
-  konteks: "",
-  urutan: "1",
-  status: "DRAFT",
-});
-const emptyLessonForm = (unitId = ""): LessonForm => ({
-  id: null,
-  unitId,
-  judul: "",
-  urutan: "1",
-  targetAspek: "KELANCARAN_JEDA",
-  status: "DRAFT",
-});
-const emptyMaterialForm = (lessonId = ""): MaterialForm => ({
-  id: null,
-  lessonId,
-  judul: "",
-  tipe: "VIDEO",
-  deskripsi: "",
-  contentUrl: "",
-  isiArtikel: "",
-  xpReward: "5",
-  isRequired: true,
-  status: "DRAFT",
-});
 const emptyCaseForm = (): CaseForm => ({
   id: null,
   judul: "",
@@ -187,41 +111,6 @@ const emptyCaseForm = (): CaseForm => ({
 // ---------------------------------------------------------------------------
 // Komponen kecil
 // ---------------------------------------------------------------------------
-
-const inputClass =
-  "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 outline-none transition focus:border-[#4F46E5] focus:ring-2 focus:ring-[#4F46E5]/25";
-
-function Field({
-  label,
-  children,
-  hint,
-}: {
-  label: string;
-  children: React.ReactNode;
-  hint?: string;
-}) {
-  return (
-    <label className="block space-y-1.5">
-      <span className="text-xs font-semibold text-slate-800">{label}</span>
-      {children}
-      {hint && <span className="block text-[11px] text-slate-500">{hint}</span>}
-    </label>
-  );
-}
-
-function StatusBadge({ status }: { status?: string }) {
-  const color =
-    status === "PUBLISHED"
-      ? "bg-emerald-100 text-emerald-800"
-      : status === "UNPUBLISHED"
-        ? "bg-red-100 text-red-800"
-        : "bg-amber-100 text-amber-800";
-  return (
-    <span className={`px-2 py-0.5 rounded-full font-semibold ${color}`}>
-      {statusLabel(status)}
-    </span>
-  );
-}
 
 interface AdminDashboardProps {
   adminName?: string;
@@ -242,15 +131,8 @@ export function AdminDashboard({
     null
   );
   const [busy, setBusy] = useState<string | null>(null);
-  const [openForm, setOpenForm] = useState<Resource | null>(null);
+  const [openCaseForm, setOpenCaseForm] = useState(false);
 
-  const [unitForm, setUnitForm] = useState<UnitForm>(emptyUnitForm);
-  const [lessonForm, setLessonForm] = useState<LessonForm>(() =>
-    emptyLessonForm()
-  );
-  const [materialForm, setMaterialForm] = useState<MaterialForm>(() =>
-    emptyMaterialForm()
-  );
   const [caseForm, setCaseForm] = useState<CaseForm>(emptyCaseForm);
 
   const showNotice = useCallback(
@@ -382,54 +264,6 @@ export function AdminDashboard({
 
   // --- Submit per resource -------------------------------------------------
 
-  async function submitUnit(e: React.FormEvent) {
-    e.preventDefault();
-    const ok = await mutate("units", unitForm.id, {
-      nama: unitForm.nama,
-      konteks: unitForm.konteks,
-      urutan: Number(unitForm.urutan),
-      status: unitForm.status,
-    });
-    if (ok) {
-      setUnitForm(emptyUnitForm());
-      setOpenForm(null);
-    }
-  }
-
-  async function submitLesson(e: React.FormEvent) {
-    e.preventDefault();
-    const ok = await mutate("lessons", lessonForm.id, {
-      unitId: lessonForm.unitId,
-      judul: lessonForm.judul,
-      urutan: Number(lessonForm.urutan),
-      targetAspek: lessonForm.targetAspek,
-      status: lessonForm.status,
-    });
-    if (ok) {
-      setLessonForm(emptyLessonForm(lessonForm.unitId));
-      setOpenForm(null);
-    }
-  }
-
-  async function submitMaterial(e: React.FormEvent) {
-    e.preventDefault();
-    const ok = await mutate("materials", materialForm.id, {
-      lessonId: materialForm.lessonId,
-      judul: materialForm.judul,
-      tipe: materialForm.tipe,
-      deskripsi: materialForm.deskripsi || null,
-      contentUrl: materialForm.contentUrl || null,
-      isiArtikel: materialForm.isiArtikel || null,
-      xpReward: Number(materialForm.xpReward),
-      isRequired: materialForm.isRequired,
-      status: materialForm.status,
-    });
-    if (ok) {
-      setMaterialForm(emptyMaterialForm(materialForm.lessonId));
-      setOpenForm(null);
-    }
-  }
-
   async function submitCase(e: React.FormEvent) {
     e.preventDefault();
     const keyPoints = parseKeyPointsText(caseForm.keyPointsText);
@@ -452,7 +286,7 @@ export function AdminDashboard({
     });
     if (ok) {
       setCaseForm(emptyCaseForm());
-      setOpenForm(null);
+      setOpenCaseForm(false);
     }
   }
 
@@ -464,101 +298,6 @@ export function AdminDashboard({
   const caseStudies = adminData?.caseStudies ?? [];
   const recentSessions = adminData?.recentSessions ?? [];
   const stats = adminData?.stats;
-  const unitName = (id: string) =>
-    units.find((u) => u.id === id)?.nama ?? "(unit tidak ditemukan)";
-  const lessonTitle = (id: string) =>
-    lessons.find((l) => l.id === id)?.judul ?? "(lesson tidak ditemukan)";
-
-  function formButtons(resource: Resource, editing: boolean, onCancel: () => void) {
-    return (
-      <div className="flex flex-wrap gap-2 pt-1">
-        <button
-          type="submit"
-          disabled={busy !== null}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#4F46E5] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#4338CA] disabled:opacity-60"
-        >
-          {busy !== null && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-          {editing
-            ? `Simpan Perubahan ${RESOURCE_LABEL[resource]}`
-            : `Tambah ${RESOURCE_LABEL[resource]}`}
-        </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className="inline-flex items-center gap-1 rounded-xl border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50"
-        >
-          <X className="h-3.5 w-3.5" /> Batal
-        </button>
-      </div>
-    );
-  }
-
-  function sectionHeader(
-    resource: Resource,
-    title: string,
-    onAdd: () => void,
-    addDisabled = false
-  ) {
-    return (
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-bold text-base text-slate-900">{title}</h3>
-        <button
-          type="button"
-          disabled={addDisabled}
-          onClick={onAdd}
-          className="inline-flex items-center gap-1 rounded-xl bg-[#4F46E5] px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#4338CA] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <Plus className="h-3.5 w-3.5" /> Tambah {RESOURCE_LABEL[resource]}
-        </button>
-      </div>
-    );
-  }
-
-  function rowActions(
-    resource: Resource,
-    id: string,
-    nama: string,
-    onEdit: () => void
-  ) {
-    return (
-      <div className="flex gap-1.5">
-        <button
-          type="button"
-          onClick={onEdit}
-          className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-bold text-indigo-700 transition hover:bg-indigo-100"
-        >
-          <Pencil className="h-3 w-3" /> Ubah
-        </button>
-        <button
-          type="button"
-          disabled={busy !== null}
-          onClick={() => void handleDelete(resource, id, nama)}
-          className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 font-bold text-red-700 transition hover:bg-red-100 disabled:opacity-60"
-        >
-          <Trash2 className="h-3 w-3" /> Hapus
-        </button>
-      </div>
-    );
-  }
-
-  const statusSelect = (
-    value: string,
-    onChange: (v: string) => void
-  ) => (
-    <select
-      required
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className={inputClass}
-    >
-      {STATUS_OPTIONS.map((o) => (
-        <option key={o.value} value={o.value}>
-          {o.label}
-        </option>
-      ))}
-    </select>
-  );
-
   return (
     <div className="flex-1 w-full bg-[#F8FAFC] p-6 space-y-6">
       <div className="card-tampil p-6 sm:p-8 space-y-6">
@@ -653,364 +392,28 @@ export function AdminDashboard({
         {/* KPI Cards (ringkasan/overview) */}
         <AdminStats stats={stats} materialsCount={materials.length} isLoading={isLoading} />
 
-        {/* ============================ UNIT ============================ */}
-        <div className="p-6 rounded-2xl bg-white border border-slate-200 space-y-4">
-          {sectionHeader("units", "Manajemen Unit Kurikulum", () => {
-            setUnitForm(emptyUnitForm());
-            setOpenForm("units");
-          })}
-
-          {openForm === "units" && (
-            <form
-              onSubmit={submitUnit}
-              className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4"
-            >
-              <Field label="Nama unit *">
-                <input required value={unitForm.nama} onChange={(e) => setUnitForm({ ...unitForm, nama: e.target.value })} placeholder="mis. Komunikasi Sehari-hari" className={inputClass} />
-              </Field>
-              <Field label="Konteks *">
-                <input required value={unitForm.konteks} onChange={(e) => setUnitForm({ ...unitForm, konteks: e.target.value })} placeholder="Daily Communication / Peer Communication / Public Speaking" className={inputClass} />
-              </Field>
-              <Field label="Urutan *">
-                <input required type="number" min={1} step={1} value={unitForm.urutan} onChange={(e) => setUnitForm({ ...unitForm, urutan: e.target.value })} className={inputClass} />
-              </Field>
-              <Field label="Status *">
-                {statusSelect(unitForm.status, (v) => setUnitForm({ ...unitForm, status: v }))}
-              </Field>
-              <div className="sm:col-span-2">
-                {formButtons("units", unitForm.id !== null, () => { setUnitForm(emptyUnitForm()); setOpenForm(null); })}
-              </div>
-            </form>
-          )}
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 text-slate-500 font-semibold">
-                  <th className="py-2.5 px-3">Urutan</th>
-                  <th className="py-2.5 px-3">Nama Unit</th>
-                  <th className="py-2.5 px-3">Konteks</th>
-                  <th className="py-2.5 px-3">Lesson</th>
-                  <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700">
-                {units.map((unit) => (
-                  <tr key={unit.id}>
-                    <td className="py-2.5 px-3 font-mono font-bold text-indigo-600">{unit.urutan}</td>
-                    <td className="py-2.5 px-3 font-semibold">{unit.nama}</td>
-                    <td className="py-2.5 px-3">{unit.konteks}</td>
-                    <td className="py-2.5 px-3">{unit.lessons?.length ?? lessons.filter((l) => l.unitId === unit.id).length}</td>
-                    <td className="py-2.5 px-3"><StatusBadge status={unit.status} /></td>
-                    <td className="py-2.5 px-3">
-                      {rowActions("units", unit.id, unit.nama, () => {
-                        setUnitForm({ id: unit.id, nama: unit.nama, konteks: unit.konteks, urutan: String(unit.urutan), status: unit.status ?? "DRAFT" });
-                        setOpenForm("units");
-                      })}
-                    </td>
-                  </tr>
-                ))}
-                {!isLoading && units.length === 0 && (
-                  <tr><td colSpan={6} className="py-4 px-3 text-slate-500">Belum ada unit. Klik &quot;Tambah Unit&quot; untuk membuat yang pertama.</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* ============================ LESSON ============================ */}
-        <div className="p-6 rounded-2xl bg-white border border-slate-200 space-y-4">
-          {sectionHeader("lessons", "Manajemen Lesson (ADM-3)", () => {
-            setLessonForm(emptyLessonForm(units[0]?.id ?? ""));
-            setOpenForm("lessons");
-          }, units.length === 0)}
-          {units.length === 0 && !isLoading && (
-            <p className="text-xs text-slate-500">Buat unit terlebih dahulu sebelum menambah lesson.</p>
-          )}
-
-          {openForm === "lessons" && (
-            <form
-              onSubmit={submitLesson}
-              className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4"
-            >
-              <Field label="Unit *">
-                <select required value={lessonForm.unitId} onChange={(e) => setLessonForm({ ...lessonForm, unitId: e.target.value })} className={inputClass}>
-                  <option value="" disabled>Pilih unit</option>
-                  {units.map((u) => (<option key={u.id} value={u.id}>{u.urutan}. {u.nama}</option>))}
-                </select>
-              </Field>
-              <Field label="Judul lesson *">
-                <input required value={lessonForm.judul} onChange={(e) => setLessonForm({ ...lessonForm, judul: e.target.value })} placeholder="mis. Mengurangi Kata Pengisi" className={inputClass} />
-              </Field>
-              <Field label="Urutan di dalam unit *">
-                <input required type="number" min={1} step={1} value={lessonForm.urutan} onChange={(e) => setLessonForm({ ...lessonForm, urutan: e.target.value })} className={inputClass} />
-              </Field>
-              <Field label="Target aspek CI *">
-                <select required value={lessonForm.targetAspek} onChange={(e) => setLessonForm({ ...lessonForm, targetAspek: e.target.value })} className={inputClass}>
-                  {ASPECT_OPTIONS.map((o) => (<option key={o.value} value={o.value}>{o.label}</option>))}
-                </select>
-              </Field>
-              <Field label="Status *">
-                {statusSelect(lessonForm.status, (v) => setLessonForm({ ...lessonForm, status: v }))}
-              </Field>
-              <div className="sm:col-span-2">
-                {formButtons("lessons", lessonForm.id !== null, () => { setLessonForm(emptyLessonForm(units[0]?.id ?? "")); setOpenForm(null); })}
-              </div>
-            </form>
-          )}
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 text-slate-500 font-semibold">
-                  <th className="py-2.5 px-3">Judul Lesson</th>
-                  <th className="py-2.5 px-3">Unit</th>
-                  <th className="py-2.5 px-3">Urutan</th>
-                  <th className="py-2.5 px-3">Target Aspek</th>
-                  <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700">
-                {lessons.map((lesson) => (
-                  <tr key={lesson.id}>
-                    <td className="py-2.5 px-3 font-semibold">{lesson.judul}</td>
-                    <td className="py-2.5 px-3">{unitName(lesson.unitId)}</td>
-                    <td className="py-2.5 px-3 font-mono font-bold text-indigo-600">{lesson.urutan}</td>
-                    <td className="py-2.5 px-3">{aspectLabel(String(lesson.targetAspek))}</td>
-                    <td className="py-2.5 px-3"><StatusBadge status={lesson.status} /></td>
-                    <td className="py-2.5 px-3">
-                      {rowActions("lessons", lesson.id, lesson.judul, () => {
-                        setLessonForm({ id: lesson.id, unitId: lesson.unitId, judul: lesson.judul, urutan: String(lesson.urutan), targetAspek: String(lesson.targetAspek), status: lesson.status ?? "DRAFT" });
-                        setOpenForm("lessons");
-                      })}
-                    </td>
-                  </tr>
-                ))}
-                {!isLoading && lessons.length === 0 && (
-                  <tr><td colSpan={6} className="py-4 px-3 text-slate-500">Belum ada lesson.</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* ============================ MATERI ============================ */}
-        <div className="p-6 rounded-2xl bg-white border border-slate-200 space-y-4">
-          {sectionHeader(
-            "materials",
-            "Manajemen Materi Pembelajaran",
-            () => {
-              setMaterialForm(emptyMaterialForm(lessons[0]?.id ?? ""));
-              setOpenForm("materials");
-            },
-            lessons.length === 0
-          )}
-          {lessons.length === 0 && !isLoading && (
-            <p className="text-xs text-slate-500">
-              Buat lesson terlebih dahulu sebelum menambah materi.
-            </p>
-          )}
-
-          {openForm === "materials" && (
-            <form
-              onSubmit={submitMaterial}
-              className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4"
-            >
-              <Field label="Lesson *">
-                <select
-                  required
-                  value={materialForm.lessonId}
-                  onChange={(e) =>
-                    setMaterialForm({ ...materialForm, lessonId: e.target.value })
-                  }
-                  className={inputClass}
-                >
-                  <option value="" disabled>
-                    Pilih lesson
-                  </option>
-                  {lessons.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.judul} ({unitName(l.unitId)})
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Judul materi *">
-                <input
-                  required
-                  value={materialForm.judul}
-                  onChange={(e) =>
-                    setMaterialForm({ ...materialForm, judul: e.target.value })
-                  }
-                  placeholder="mis. Video: Teknik Jeda yang Tepat"
-                  className={inputClass}
-                />
-              </Field>
-              <Field label="Tipe materi *">
-                <select
-                  required
-                  value={materialForm.tipe}
-                  onChange={(e) =>
-                    setMaterialForm({ ...materialForm, tipe: e.target.value })
-                  }
-                  className={inputClass}
-                >
-                  {MATERIAL_TYPE_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="XP reward *">
-                <input
-                  required
-                  type="number"
-                  min={0}
-                  step={1}
-                  value={materialForm.xpReward}
-                  onChange={(e) =>
-                    setMaterialForm({ ...materialForm, xpReward: e.target.value })
-                  }
-                  className={inputClass}
-                />
-              </Field>
-              <Field label="Deskripsi">
-                <input
-                  value={materialForm.deskripsi}
-                  onChange={(e) =>
-                    setMaterialForm({ ...materialForm, deskripsi: e.target.value })
-                  }
-                  placeholder="Ringkasan singkat materi (opsional)"
-                  className={inputClass}
-                />
-              </Field>
-              <Field label="URL konten (video/tautan)">
-                <input
-                  value={materialForm.contentUrl}
-                  onChange={(e) =>
-                    setMaterialForm({ ...materialForm, contentUrl: e.target.value })
-                  }
-                  placeholder="https://... (opsional)"
-                  className={inputClass}
-                />
-              </Field>
-              <div className="sm:col-span-2">
-                <Field label="Isi artikel">
-                  <textarea
-                    rows={5}
-                    value={materialForm.isiArtikel}
-                    onChange={(e) =>
-                      setMaterialForm({
-                        ...materialForm,
-                        isiArtikel: e.target.value,
-                      })
-                    }
-                    placeholder="Teks artikel untuk materi tipe Artikel (opsional)"
-                    className={inputClass}
-                  />
-                </Field>
-              </div>
-              <Field label="Status *">
-                {statusSelect(materialForm.status, (v) =>
-                  setMaterialForm({ ...materialForm, status: v })
-                )}
-              </Field>
-              <label className="flex items-center gap-2 self-end pb-2 text-xs font-semibold text-slate-800">
-                <input
-                  type="checkbox"
-                  checked={materialForm.isRequired}
-                  onChange={(e) =>
-                    setMaterialForm({
-                      ...materialForm,
-                      isRequired: e.target.checked,
-                    })
-                  }
-                  className="h-4 w-4 accent-[#4F46E5]"
-                />
-                Wajib dikerjakan mahasiswa
-              </label>
-              <div className="sm:col-span-2">
-                {formButtons("materials", materialForm.id !== null, () => {
-                  setMaterialForm(emptyMaterialForm(lessons[0]?.id ?? ""));
-                  setOpenForm(null);
-                })}
-              </div>
-            </form>
-          )}
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b border-slate-200 text-slate-500 font-semibold">
-                  <th className="py-2.5 px-3">Judul Materi</th>
-                  <th className="py-2.5 px-3">Lesson</th>
-                  <th className="py-2.5 px-3">Tipe</th>
-                  <th className="py-2.5 px-3">XP</th>
-                  <th className="py-2.5 px-3">Wajib</th>
-                  <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3">Aksi</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700">
-                {materials.map((material) => (
-                  <tr key={material.id}>
-                    <td className="py-2.5 px-3 font-semibold">{material.judul}</td>
-                    <td className="py-2.5 px-3">{lessonTitle(material.lessonId)}</td>
-                    <td className="py-2.5 px-3">
-                      {MATERIAL_TYPE_OPTIONS.find((o) => o.value === material.tipe)
-                        ?.label ?? material.tipe}
-                    </td>
-                    <td className="py-2.5 px-3 font-mono font-bold text-indigo-600">
-                      {material.xpReward}
-                    </td>
-                    <td className="py-2.5 px-3">
-                      {material.isRequired ? "Ya" : "Tidak"}
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <StatusBadge status={material.status} />
-                    </td>
-                    <td className="py-2.5 px-3">
-                      {rowActions("materials", material.id, material.judul, () => {
-                        setMaterialForm({
-                          id: material.id,
-                          lessonId: material.lessonId,
-                          judul: material.judul,
-                          tipe: material.tipe,
-                          deskripsi: material.deskripsi ?? "",
-                          contentUrl: material.contentUrl ?? "",
-                          isiArtikel: material.isiArtikel ?? "",
-                          xpReward: String(material.xpReward),
-                          isRequired: material.isRequired,
-                          status: material.status ?? "DRAFT",
-                        });
-                        setOpenForm("materials");
-                      })}
-                    </td>
-                  </tr>
-                ))}
-                {!isLoading && materials.length === 0 && (
-                  <tr>
-                    <td colSpan={7} className="py-4 px-3 text-slate-500">
-                      Belum ada materi.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <CurriculumManager
+          units={units}
+          lessons={lessons}
+          materials={materials}
+          isLoading={isLoading}
+          busy={busy}
+          onMutate={mutate}
+          onDelete={handleDelete}
+        />
 
         {/* ========================= STUDI KASUS ========================= */}
         <div className="p-6 rounded-2xl bg-white border border-slate-200 space-y-4">
-          {sectionHeader("case-studies", "Bank Kasus Studi Test & Retest (ADM-8)", () => {
-            setCaseForm(emptyCaseForm());
-            setOpenForm("case-studies");
-          })}
+          <SectionHeader
+            label="Studi kasus"
+            title="Bank Kasus Studi Test & Retest (ADM-8)"
+            onAdd={() => {
+              setCaseForm(emptyCaseForm());
+              setOpenCaseForm(true);
+            }}
+          />
 
-          {openForm === "case-studies" && (
+          {openCaseForm && (
             <form
               onSubmit={submitCase}
               className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4"
@@ -1075,9 +478,7 @@ export function AdminDashboard({
                 />
               </Field>
               <Field label="Status *">
-                {statusSelect(caseForm.status, (v) =>
-                  setCaseForm({ ...caseForm, status: v })
-                )}
+                <StatusSelect value={caseForm.status} onChange={(v) => setCaseForm({ ...caseForm, status: v })} />
               </Field>
               <div className="sm:col-span-2">
                 <Field label="Prompt brief *">
@@ -1113,10 +514,10 @@ export function AdminDashboard({
                 </Field>
               </div>
               <div className="sm:col-span-2">
-                {formButtons("case-studies", caseForm.id !== null, () => {
-                  setCaseForm(emptyCaseForm());
-                  setOpenForm(null);
-                })}
+                <FormButtons label="Studi kasus" editing={caseForm.id !== null} busy={busy !== null} onCancel={() => {
+                    setCaseForm(emptyCaseForm());
+                    setOpenCaseForm(false);
+                  }} />
               </div>
             </form>
           )}
@@ -1143,7 +544,7 @@ export function AdminDashboard({
                 </p>
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <StatusBadge status={cs.status} />
-                  {rowActions("case-studies", cs.id, cs.judul, () => {
+                  <RowActions busy={busy !== null} onDelete={() => void handleDelete("case-studies", cs.id, cs.judul)} onEdit={() => {
                     setCaseForm({
                       id: cs.id,
                       judul: cs.judul,
@@ -1155,8 +556,8 @@ export function AdminDashboard({
                       keyPointsText: keyPointsToText(cs),
                       status: cs.status ?? "DRAFT",
                     });
-                    setOpenForm("case-studies");
-                  })}
+                    setOpenCaseForm(true);
+                  }} />
                 </div>
               </div>
             ))}

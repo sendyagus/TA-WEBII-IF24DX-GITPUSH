@@ -541,6 +541,11 @@ export function CurriculumManager({
                     <td className="py-2.5 px-3">
                       {MATERIAL_TYPE_OPTIONS.find((o) => o.value === material.tipe)
                         ?.label ?? material.tipe}
+                      {material.tipe === "KUIS" && (
+                        <span className="ml-1.5 rounded-full bg-purple-100 px-2 py-0.5 font-semibold text-purple-800">
+                          {quizQuestions.filter((q) => q.materialId === material.id).length} soal
+                        </span>
+                      )}
                     </td>
                     <td className="py-2.5 px-3 font-mono font-bold text-indigo-600">
                       {material.xpReward}
@@ -772,7 +777,7 @@ export function CurriculumManager({
                         (dari {soal.opsi?.length ?? 0} opsi)
                       </span>
                     </td>
-                    <td className="py-2.5 px-3">{soal.status ?? "DRAFT"}</td>
+                    <td className="py-2.5 px-3"><StatusBadge status={soal.status} /></td>
                     <td className="py-2.5 px-3">
                       <RowActions
                         busy={busy !== null}

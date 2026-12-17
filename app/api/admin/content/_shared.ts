@@ -464,24 +464,12 @@ export async function createResource(
           data: data as MaterialData,
         });
         break;
-      case "quiz-questions": {
-      const opsi = reqOpsi(body);
-      const jawabanBenar = reqInt(body, "jawabanBenar", "Jawaban benar", 0);
-      if (jawabanBenar >= opsi.length) {
-        throw new ValidationError(
-          `Jawaban benar harus menunjuk salah satu dari ${opsi.length} opsi yang ada.`
-        );
-      }
-      return {
-        materialId: reqString(body, "materialId", "Materi kuis"),
-        pertanyaan: reqString(body, "pertanyaan", "Pertanyaan"),
-        opsi: opsi as unknown as Prisma.InputJsonValue,
-        jawabanBenar,
-        penjelasan: optString(body, "penjelasan", "Penjelasan"),
-        status: reqEnum(body, "status", "Status", CONTENT_STATUSES),
-      } satisfies QuizQuestionData;
-    }
-    case "case-studies":
+      case "quiz-questions":
+        created = await prisma.quizQuestion.create({
+          data: data as QuizQuestionData,
+        });
+        break;
+      case "case-studies":
         created = await prisma.caseStudy.create({
           data: { ...(data as CaseStudyData), createdById: adminId },
         });
@@ -531,24 +519,13 @@ export async function updateResource(
           data: data as MaterialData,
         });
         break;
-      case "quiz-questions": {
-      const opsi = reqOpsi(body);
-      const jawabanBenar = reqInt(body, "jawabanBenar", "Jawaban benar", 0);
-      if (jawabanBenar >= opsi.length) {
-        throw new ValidationError(
-          `Jawaban benar harus menunjuk salah satu dari ${opsi.length} opsi yang ada.`
-        );
-      }
-      return {
-        materialId: reqString(body, "materialId", "Materi kuis"),
-        pertanyaan: reqString(body, "pertanyaan", "Pertanyaan"),
-        opsi: opsi as unknown as Prisma.InputJsonValue,
-        jawabanBenar,
-        penjelasan: optString(body, "penjelasan", "Penjelasan"),
-        status: reqEnum(body, "status", "Status", CONTENT_STATUSES),
-      } satisfies QuizQuestionData;
-    }
-    case "case-studies":
+      case "quiz-questions":
+        updated = await prisma.quizQuestion.update({
+          where: { id },
+          data: data as QuizQuestionData,
+        });
+        break;
+      case "case-studies":
         updated = await prisma.caseStudy.update({
           where: { id },
           data: data as CaseStudyData,
@@ -576,24 +553,10 @@ export async function deleteResource(resource: AdminResource, id: string) {
       case "materials":
         await prisma.learningMaterial.delete({ where: { id } });
         break;
-      case "quiz-questions": {
-      const opsi = reqOpsi(body);
-      const jawabanBenar = reqInt(body, "jawabanBenar", "Jawaban benar", 0);
-      if (jawabanBenar >= opsi.length) {
-        throw new ValidationError(
-          `Jawaban benar harus menunjuk salah satu dari ${opsi.length} opsi yang ada.`
-        );
-      }
-      return {
-        materialId: reqString(body, "materialId", "Materi kuis"),
-        pertanyaan: reqString(body, "pertanyaan", "Pertanyaan"),
-        opsi: opsi as unknown as Prisma.InputJsonValue,
-        jawabanBenar,
-        penjelasan: optString(body, "penjelasan", "Penjelasan"),
-        status: reqEnum(body, "status", "Status", CONTENT_STATUSES),
-      } satisfies QuizQuestionData;
-    }
-    case "case-studies":
+      case "quiz-questions":
+        await prisma.quizQuestion.delete({ where: { id } });
+        break;
+      case "case-studies":
         await prisma.caseStudy.delete({ where: { id } });
         break;
     }

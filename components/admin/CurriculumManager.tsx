@@ -266,7 +266,7 @@ export function CurriculumManager({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-500 font-semibold">
+                <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-semibold">
                   <th className="py-2.5 px-3">Urutan</th>
                   <th className="py-2.5 px-3">Nama Unit</th>
                   <th className="py-2.5 px-3">Konteks</th>
@@ -275,7 +275,7 @@ export function CurriculumManager({
                   <th className="py-2.5 px-3">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700">
+              <tbody className="divide-y divide-slate-100 text-slate-700 [&>tr]:transition [&>tr:hover]:bg-indigo-50/50">
                 {units.map((unit) => (
                   <tr key={unit.id}>
                     <td className="py-2.5 px-3 font-mono font-bold text-indigo-600">{unit.urutan}</td>
@@ -353,7 +353,7 @@ export function CurriculumManager({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-500 font-semibold">
+                <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-semibold">
                   <th className="py-2.5 px-3">Judul Lesson</th>
                   <th className="py-2.5 px-3">Unit</th>
                   <th className="py-2.5 px-3">Urutan</th>
@@ -362,7 +362,7 @@ export function CurriculumManager({
                   <th className="py-2.5 px-3">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700">
+              <tbody className="divide-y divide-slate-100 text-slate-700 [&>tr]:transition [&>tr:hover]:bg-indigo-50/50">
                 {lessons.map((lesson) => (
                   <tr key={lesson.id}>
                     <td className="py-2.5 px-3 font-semibold">{lesson.judul}</td>
@@ -528,7 +528,7 @@ export function CurriculumManager({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-500 font-semibold">
+                <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-semibold">
                   <th className="py-2.5 px-3">Judul Materi</th>
                   <th className="py-2.5 px-3">Lesson</th>
                   <th className="py-2.5 px-3">Tipe</th>
@@ -538,7 +538,7 @@ export function CurriculumManager({
                   <th className="py-2.5 px-3">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700">
+              <tbody className="divide-y divide-slate-100 text-slate-700 [&>tr]:transition [&>tr:hover]:bg-indigo-50/50">
                 {materials.map((material) => (
                   <tr key={material.id}>
                     <td className="py-2.5 px-3 font-semibold">{material.judul}</td>
@@ -771,7 +771,7 @@ export function CurriculumManager({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 text-slate-500 font-semibold">
+                <tr className="border-b border-slate-200 bg-slate-50 text-slate-700 font-semibold">
                   <th className="py-2.5 px-3">Pertanyaan</th>
                   <th className="py-2.5 px-3">Materi Kuis</th>
                   <th className="py-2.5 px-3">Jawaban Benar</th>
@@ -779,7 +779,7 @@ export function CurriculumManager({
                   <th className="py-2.5 px-3">Aksi</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700">
+              <tbody className="divide-y divide-slate-100 text-slate-700 [&>tr]:transition [&>tr:hover]:bg-indigo-50/50">
                 {quizQuestions.map((soal) => (
                   <tr key={soal.id}>
                     <td className="py-2.5 px-3 font-semibold">{soal.pertanyaan}</td>

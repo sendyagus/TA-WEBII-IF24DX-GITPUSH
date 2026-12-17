@@ -193,13 +193,13 @@ export function CurriculumManager({
               <Field label="Nama unit *">
                 <input required value={unitForm.nama} onChange={(e) => setUnitForm({ ...unitForm, nama: e.target.value })} placeholder="mis. Komunikasi Sehari-hari" className={inputClass} />
               </Field>
-              <Field label="Konteks *">
+              <Field label="Konteks *" hint="Kelompok komunikasi unit ini, mis. Daily, Peer, atau Public Speaking.">
                 <input required value={unitForm.konteks} onChange={(e) => setUnitForm({ ...unitForm, konteks: e.target.value })} placeholder="Daily Communication / Peer Communication / Public Speaking" className={inputClass} />
               </Field>
-              <Field label="Urutan *">
+              <Field label="Urutan *" hint="Nomor urut tampil ke mahasiswa. Harus unik, tidak boleh sama dengan unit lain.">
                 <input required type="number" min={1} step={1} value={unitForm.urutan} onChange={(e) => setUnitForm({ ...unitForm, urutan: e.target.value })} className={inputClass} />
               </Field>
-              <Field label="Status *">
+              <Field label="Status *" hint="Draft belum tampil ke mahasiswa, Published sudah terbit.">
                 <StatusSelect value={unitForm.status} onChange={(v) => setUnitForm({ ...unitForm, status: v })} />
               </Field>
               <div className="sm:col-span-2">

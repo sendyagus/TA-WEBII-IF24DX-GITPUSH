@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import type { LearningMaterial, Lesson, Unit } from "@/types";
+import type { LearningMaterial, Lesson, QuizQuestion, Unit } from "@/types";
 import {
   Field,
   FormButtons,
@@ -15,7 +15,7 @@ import {
 // Pengelolaan kurikulum admin: Unit, Lesson, dan Materi (Video/Artikel/Kuis).
 // Dipisah dari AdminDashboard supaya dashboard tinggal merakit panelnya.
 
-export type CurriculumResource = "units" | "lessons" | "materials";
+export type CurriculumResource = "units" | "lessons" | "materials" | "quiz-questions";
 
 const ASPECT_OPTIONS = [
   { value: "KELANCARAN_JEDA", label: "Kelancaran & Jeda" },
@@ -99,10 +99,31 @@ const emptyMaterialForm = (lessonId = ""): MaterialForm => ({
   status: "DRAFT",
 });
 
+interface QuizForm {
+  id: string | null;
+  materialId: string;
+  pertanyaan: string;
+  opsi: string[];
+  jawabanBenar: number;
+  penjelasan: string;
+  status: string;
+}
+
+const emptyQuizForm = (materialId = ""): QuizForm => ({
+  id: null,
+  materialId,
+  pertanyaan: "",
+  opsi: ["", ""],
+  jawabanBenar: 0,
+  penjelasan: "",
+  status: "DRAFT",
+});
+
 interface CurriculumManagerProps {
   units: Unit[];
   lessons: Lesson[];
   materials: LearningMaterial[];
+  quizQuestions: QuizQuestion[];
   isLoading: boolean;
   busy: string | null;
   onMutate: (
@@ -117,6 +138,7 @@ export function CurriculumManager({
   units,
   lessons,
   materials,
+  quizQuestions,
   isLoading,
   busy,
   onMutate,
@@ -130,11 +152,31 @@ export function CurriculumManager({
   const [materialForm, setMaterialForm] = useState<MaterialForm>(() =>
     emptyMaterialForm()
   );
+  const [quizForm, setQuizForm] = useState<QuizForm>(() => emptyQuizForm());
+  const [openQuizForm, setOpenQuizForm] = useState(false);
 
   const unitName = (id: string) =>
     units.find((u) => u.id === id)?.nama ?? "(unit tidak ditemukan)";
   const lessonTitle = (id: string) =>
     lessons.find((l) => l.id === id)?.judul ?? "(lesson tidak ditemukan)";
+
+  const quizMaterials = materials.filter((m) => m.tipe === "KUIS");
+
+  async function submitQuiz(e: React.FormEvent) {
+    e.preventDefault();
+    const ok = await onMutate("quiz-questions", quizForm.id, {
+      materialId: quizForm.materialId,
+      pertanyaan: quizForm.pertanyaan,
+      opsi: quizForm.opsi.map((o) => o.trim()),
+      jawabanBenar: quizForm.jawabanBenar,
+      penjelasan: quizForm.penjelasan || null,
+      status: quizForm.status,
+    });
+    if (ok) {
+      setQuizForm(emptyQuizForm(quizForm.materialId));
+      setOpenQuizForm(false);
+    }
+  }
 
   async function submitUnit(e: React.FormEvent) {
     e.preventDefault();
@@ -544,6 +586,166 @@ export function CurriculumManager({
           </div>
         </div>
 
+
+        {/* ============================ SOAL KUIS ============================ */}
+        <div className="p-6 rounded-2xl bg-white border border-slate-200 space-y-4">
+          <SectionHeader
+            label="Soal kuis"
+            title="Soal Kuis per Materi"
+            addDisabled={quizMaterials.length === 0}
+            onAdd={() => {
+              setQuizForm(emptyQuizForm(quizMaterials[0]?.id ?? ""));
+              setOpenQuizForm(true);
+            }}
+          />
+          {quizMaterials.length === 0 && !isLoading && (
+            <p className="text-xs text-slate-600">
+              Belum ada materi bertipe Kuis. Buat materi Kuis dulu di bagian
+              Materi, lalu soal bisa ditambahkan di sini.
+            </p>
+          )}
+          <p className="text-xs text-slate-600">
+            {quizQuestions.length} soal tercatat untuk {quizMaterials.length}{" "}
+            materi kuis. Satu materi kuis idealnya berisi 3–5 soal.
+          </p>
+
+          {openQuizForm && (
+            <form
+              onSubmit={submitQuiz}
+              className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4"
+            >
+              <Field label="Materi kuis *">
+                <select
+                  required
+                  value={quizForm.materialId}
+                  onChange={(e) =>
+                    setQuizForm({ ...quizForm, materialId: e.target.value })
+                  }
+                  className={inputClass}
+                >
+                  <option value="" disabled>
+                    Pilih materi kuis
+                  </option>
+                  {quizMaterials.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.judul} ({lessonTitle(m.lessonId)})
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Status *">
+                <StatusSelect
+                  value={quizForm.status}
+                  onChange={(v) => setQuizForm({ ...quizForm, status: v })}
+                />
+              </Field>
+              <div className="sm:col-span-2">
+                <Field label="Pertanyaan *">
+                  <textarea
+                    required
+                    rows={2}
+                    value={quizForm.pertanyaan}
+                    onChange={(e) =>
+                      setQuizForm({ ...quizForm, pertanyaan: e.target.value })
+                    }
+                    placeholder="mis. Apa yang sebaiknya dilakukan saat lupa materi di tengah presentasi?"
+                    className={inputClass}
+                  />
+                </Field>
+              </div>
+              <div className="sm:col-span-2 space-y-2">
+                <span className="text-xs font-semibold text-slate-800">
+                  Opsi jawaban * (pilih satu sebagai jawaban benar)
+                </span>
+                {quizForm.opsi.map((opsi, index) => (
+                  <div key={index} className="flex items-center gap-2">
+                    <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                      <input
+                        type="radio"
+                        name="jawaban-benar"
+                        checked={quizForm.jawabanBenar === index}
+                        onChange={() =>
+                          setQuizForm({ ...quizForm, jawabanBenar: index })
+                        }
+                        className="h-4 w-4 accent-[#4F46E5]"
+                      />
+                      Benar
+                    </label>
+                    <input
+                      required
+                      value={opsi}
+                      onChange={(e) => {
+                        const next = [...quizForm.opsi];
+                        next[index] = e.target.value;
+                        setQuizForm({ ...quizForm, opsi: next });
+                      }}
+                      placeholder={`Opsi ${index + 1}`}
+                      className={inputClass}
+                    />
+                    {quizForm.opsi.length > 2 && (
+                      <button
+                        type="button"
+                        aria-label={`Hapus opsi ${index + 1}`}
+                        onClick={() => {
+                          const next = quizForm.opsi.filter((_, i) => i !== index);
+                          setQuizForm({
+                            ...quizForm,
+                            opsi: next,
+                            jawabanBenar: Math.min(
+                              quizForm.jawabanBenar,
+                              next.length - 1
+                            ),
+                          });
+                        }}
+                        className="shrink-0 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-xs font-bold text-red-700 transition hover:bg-red-100"
+                      >
+                        Hapus
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {quizForm.opsi.length < 6 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setQuizForm({ ...quizForm, opsi: [...quizForm.opsi, ""] })
+                    }
+                    className="rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-1.5 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100"
+                  >
+                    Tambah opsi
+                  </button>
+                )}
+              </div>
+              <div className="sm:col-span-2">
+                <Field
+                  label="Penjelasan jawaban"
+                  hint="Ditampilkan ke mahasiswa setelah kuis dinilai. Boleh dikosongkan."
+                >
+                  <textarea
+                    rows={2}
+                    value={quizForm.penjelasan}
+                    onChange={(e) =>
+                      setQuizForm({ ...quizForm, penjelasan: e.target.value })
+                    }
+                    placeholder="Kenapa jawaban itu yang benar..."
+                    className={inputClass}
+                  />
+                </Field>
+              </div>
+              <div className="sm:col-span-2">
+                <FormButtons
+                  label="Soal kuis"
+                  editing={quizForm.id !== null}
+                  busy={busy !== null}
+                  onCancel={() => {
+                    setQuizForm(emptyQuizForm(quizMaterials[0]?.id ?? ""));
+                    setOpenQuizForm(false);
+                  }}
+                />
+              </div>
+            </form>
+          )}
+        </div>
     </>
   );
 }

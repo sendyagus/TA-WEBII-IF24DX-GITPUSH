@@ -26,6 +26,7 @@ import type {
   CaseStudy,
   LearningMaterial,
   Lesson,
+  QuizQuestion,
   RecentSessionItem,
   Unit,
 } from "@/types";
@@ -40,6 +41,7 @@ interface AdminDataExtended {
   units: Unit[];
   lessons: Lesson[];
   materials: LearningMaterial[];
+  quizQuestions?: QuizQuestion[];
   caseStudies: CaseStudy[];
   recentSessions: RecentSessionItem[];
 }
@@ -296,6 +298,7 @@ export function AdminDashboard({
   const units = adminData?.units ?? [];
   const lessons = adminData?.lessons ?? [];
   const materials = adminData?.materials ?? [];
+  const quizQuestions = adminData?.quizQuestions ?? [];
   const caseStudies = adminData?.caseStudies ?? [];
   const recentSessions = adminData?.recentSessions ?? [];
   const stats = adminData?.stats;
@@ -397,6 +400,7 @@ export function AdminDashboard({
           units={units}
           lessons={lessons}
           materials={materials}
+          quizQuestions={quizQuestions}
           isLoading={isLoading}
           busy={busy}
           onMutate={mutate}

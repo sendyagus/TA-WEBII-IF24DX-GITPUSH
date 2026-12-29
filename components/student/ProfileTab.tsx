@@ -11,6 +11,7 @@ import {
   Lock,
   Save,
   ShieldCheck,
+  Sparkles,
   Trash2,
   User as UserIcon,
 } from "lucide-react";
@@ -62,6 +63,34 @@ import {
 interface ProfileTabProps {
   user: UserProfileState;
   onShowToast: (msg: string) => void;
+}
+
+const LABEL_KONTEKS_PD: Record<string, string> = {
+  onboarding: "Onboarding",
+  retest: "Retest",
+  berkala: "Evaluasi Berkala",
+};
+
+const LABEL_SKALA_PD: Record<number, string> = {
+  1: "Sangat tidak percaya diri",
+  2: "Kurang percaya diri",
+  3: "Cukup percaya diri",
+  4: "Percaya diri",
+  5: "Sangat percaya diri",
+};
+
+function formatTanggalWib(iso: string | null | undefined): string {
+  if (!iso) return "-";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "-";
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Jakarta",
+  }).format(date) + " WIB";
 }
 
 export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
@@ -580,6 +609,71 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
               </div>
             </FieldGroup>
           </form>
+        </CardContent>
+      </Card>
+
+      {/* Riwayat Kepercayaan Diri (SelfConfidenceLog) */}
+      <Card className="rounded-[20px] border border-slate-200/90 bg-white py-6 shadow-[0_8px_24px_rgba(79,70,229,0.08)] ring-0">
+        <CardHeader className="px-6 sm:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex size-9 items-center justify-center rounded-xl bg-violet-50 text-[#8B5CF6]">
+                <Sparkles className="size-4.5" aria-hidden="true" />
+              </span>
+              <div>
+                <CardTitle className="text-lg font-bold text-[#0F172A]">
+                  Riwayat Tingkat Kepercayaan Diri
+                </CardTitle>
+                <CardDescription className="text-xs text-slate-500 sm:text-sm">
+                  Catatan persepsi percaya diri (skala 1–5) sejak onboarding
+                  hingga evaluasi berkala.
+                </CardDescription>
+              </div>
+            </div>
+            {user.confidenceCurrent > 0 ? (
+              <Badge
+                variant="outline"
+                className="h-7 border-violet-200 bg-violet-50 px-3 text-xs font-semibold text-[#8B5CF6]"
+              >
+                Saat ini: {user.confidenceCurrent}/5
+              </Badge>
+            ) : null}
+          </div>
+        </CardHeader>
+
+        <CardContent className="px-6 sm:px-8">
+          {(user.confidenceLogs?.length ?? 0) === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-4 text-center text-xs text-slate-500 sm:text-sm">
+              Belum ada catatan SelfConfidenceLog yang tersimpan.
+            </div>
+          ) : (
+            <ul className="space-y-2.5">
+              {(user.confidenceLogs ?? []).map((log) => (
+                <li
+                  key={log.id}
+                  className="flex flex-col justify-between gap-2 rounded-2xl border border-slate-200 bg-slate-50/70 px-4 py-3 sm:flex-row sm:items-center"
+                >
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <Badge className="h-7 bg-indigo-100 px-2.5 text-xs font-bold text-[#4F46E5] hover:bg-indigo-100">
+                      Skala {log.nilai}/5
+                    </Badge>
+                    <span className="text-sm font-semibold text-[#0F172A]">
+                      {LABEL_SKALA_PD[log.nilai] ?? `Skor ${log.nilai}`}
+                    </span>
+                    <Badge
+                      variant="outline"
+                      className="border-slate-200 bg-white text-xs font-medium text-slate-600"
+                    >
+                      {LABEL_KONTEKS_PD[log.konteks] ?? log.konteks}
+                    </Badge>
+                  </div>
+                  <span className="text-xs font-medium text-slate-500">
+                    {formatTanggalWib(log.tanggal)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </CardContent>
       </Card>
 

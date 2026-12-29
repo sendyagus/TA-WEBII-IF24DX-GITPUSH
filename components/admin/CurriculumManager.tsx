@@ -284,6 +284,21 @@ export function CurriculumManager({
           )}
         </div>
 
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[
+            { label: "Unit", total: units.length, terbit: units.filter((u) => u.status === "PUBLISHED").length, warna: "border-t-[#4F46E5]" },
+            { label: "Lesson", total: lessons.length, terbit: lessons.filter((l) => l.status === "PUBLISHED").length, warna: "border-t-[#8B5CF6]" },
+            { label: "Materi", total: materials.length, terbit: materials.filter((m) => m.status === "PUBLISHED").length, warna: "border-t-[#06B6D4]" },
+            { label: "Soal kuis", total: quizQuestions.length, terbit: quizQuestions.filter((q) => q.status === "PUBLISHED").length, warna: "border-t-[#4F46E5]" },
+          ].map((k) => (
+            <div key={k.label} className={`rounded-2xl border border-slate-200 border-t-4 ${k.warna} bg-white p-4`}>
+              <p className="text-xs font-semibold text-slate-600">{k.label}</p>
+              <p className="mt-1 text-2xl font-bold text-slate-900">{k.total}</p>
+              <p className="text-[11px] text-slate-600">{k.terbit} terbit (Published)</p>
+            </div>
+          ))}
+        </div>
+
         {/* ============================ UNIT ============================ */}
         <div className="p-6 rounded-2xl bg-white border border-slate-200 space-y-4">
           <SectionHeader label="Unit" title="Manajemen Unit Kurikulum" onAdd={() => {
@@ -601,13 +616,19 @@ export function CurriculumManager({
                     <td className="py-2.5 px-3 font-semibold">{material.judul}</td>
                     <td className="py-2.5 px-3">{lessonTitle(material.lessonId)}</td>
                     <td className="py-2.5 px-3">
-                      {MATERIAL_TYPE_OPTIONS.find((o) => o.value === material.tipe)
-                        ?.label ?? material.tipe}
-                      {material.tipe === "KUIS" && (
-                        <span className="ml-1.5 rounded-full bg-purple-100 px-2 py-0.5 font-semibold text-purple-800">
-                          {quizQuestions.filter((q) => q.materialId === material.id).length} soal
-                        </span>
-                      )}
+                      <span className={`rounded-full px-2 py-0.5 font-semibold ${material.tipe === "VIDEO" ? "bg-cyan-100 text-cyan-800" : material.tipe === "ARTIKEL" ? "bg-indigo-100 text-indigo-800" : "bg-purple-100 text-purple-800"}`}>
+                        {MATERIAL_TYPE_OPTIONS.find((o) => o.value === material.tipe)?.label ?? material.tipe}
+                      </span>
+                      {material.tipe === "KUIS" && (() => {
+                        const soalMateri = quizQuestions.filter((q) => q.materialId === material.id);
+                        const soalTerbit = soalMateri.filter((q) => q.status === "PUBLISHED").length;
+                        const kurang = material.status === "PUBLISHED" && soalTerbit < 3;
+                        return (
+                          <span className={`ml-1.5 rounded-full px-2 py-0.5 font-semibold ${kurang ? "bg-red-100 text-red-800" : "bg-purple-100 text-purple-800"}`}>
+                            {soalMateri.length} soal, {soalTerbit} terbit{kurang ? " (kurang dari 3)" : ""}
+                          </span>
+                        );
+                      })()}
                     </td>
                     <td className="py-2.5 px-3 font-mono font-bold text-indigo-600">
                       {material.xpReward}

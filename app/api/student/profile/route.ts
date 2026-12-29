@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import type { ConsentStatus, ConsentType } from "@prisma/client";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { CONSENT_DOC_VERSION } from "@/lib/registration-validation";
+import {
+  CONSENT_DOC_VERSION,
+  STATUS_PENGGUNA_VALID,
+  TUJUAN_UTAMA_VALID,
+} from "@/lib/registration-validation";
 
 const TIPE_CONSENT_URUT: readonly ConsentType[] = [
   "TERMS_PRIVACY",
@@ -167,6 +171,198 @@ export async function GET() {
   } catch (error: unknown) {
     console.error("Gagal membaca profil:", error);
     return responsError("Gagal membaca profil. Silakan coba lagi.", 500);
+  }
+}
+
+/**
+ * PATCH /api/student/profile
+ * Body: { nama?, statusPengguna?, tujuanUtama? }
+ *
+ * Memperbarui data profil non-sensitif pengguna secara parsial.
+ * Field email dan tahunLahir bersifat tetap (read-only) dan ditolak HTTP 400
+ * jika dikirim dengan nilai berbeda.
+ */
+export async function PATCH(req: NextRequest) {
+  const user = await getSessionUser();
+  if (!user || user.deletedAt) {
+    return responsError("Anda harus masuk terlebih dahulu.", 401);
+  }
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return responsError("Body permintaan bukan JSON yang valid.", 400);
+  }
+
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return responsError("Body permintaan harus berupa objek JSON.", 400);
+  }
+
+  const input = body as Record<string, unknown>;
+
+  if (
+    input.email !== undefined &&
+    (typeof input.email !== "string" ||
+      input.email.trim().toLowerCase() !== user.email)
+  ) {
+    return responsError(
+      "Email bersifat tetap (read-only) dan tidak dapat diubah.",
+      400
+    );
+  }
+
+  if (input.tahunLahir !== undefined && input.tahunLahir !== user.tahunLahir) {
+    return responsError(
+      "Tahun lahir bersifat tetap (read-only) dan tidak dapat diubah demi menjaga integritas Age Gate 18+.",
+      400
+    );
+  }
+
+  const dataUpdate: {
+    nama?: string;
+    statusPengguna?: string | null;
+    tujuanUtama?: string[];
+  } = {};
+
+  if (input.nama !== undefined) {
+    if (typeof input.nama !== "string" || input.nama.trim() === "") {
+      return responsError("Nama tidak boleh kosong.", 400);
+    }
+    if (input.nama.trim().length > 100) {
+      return responsError("Nama maksimal 100 karakter.", 400);
+    }
+    dataUpdate.nama = input.nama.trim();
+  }
+
+  if (input.statusPengguna !== undefined) {
+    if (input.statusPengguna === null || input.statusPengguna === "") {
+      dataUpdate.statusPengguna = null;
+    } else if (typeof input.statusPengguna !== "string") {
+      return responsError("Status pengguna harus berupa teks.", 400);
+    } else {
+      const statusBersih = input.statusPengguna.trim();
+      const statusValid =
+        (STATUS_PENGGUNA_VALID as readonly string[]).includes(statusBersih) ||
+        statusBersih === user.statusPengguna;
+      if (!statusValid) {
+        return responsError(
+          "Status pengguna harus salah satu dari: Mahasiswa, Fresh Graduate, atau Pekerja Muda.",
+          400
+        );
+      }
+      dataUpdate.statusPengguna = statusBersih;
+    }
+  }
+
+  if (input.tujuanUtama !== undefined) {
+    if (!Array.isArray(input.tujuanUtama)) {
+      return responsError("Tujuan utama harus berupa daftar (array).", 400);
+    }
+    const tujuanBersih: string[] = [];
+    for (const tujuan of input.tujuanUtama) {
+      if (typeof tujuan !== "string" || tujuan.trim() === "") {
+        return responsError(
+          "Setiap tujuan utama harus berupa teks yang tidak kosong.",
+          400
+        );
+      }
+      const teks = tujuan.trim();
+      const tujuanValid =
+        (TUJUAN_UTAMA_VALID as readonly string[]).includes(teks) ||
+        user.tujuanUtama.includes(teks);
+      if (!tujuanValid) {
+        return responsError(
+          "Pilihan tujuan utama tidak valid. Gunakan opsi yang tersedia.",
+          400
+        );
+      }
+      if (!tujuanBersih.includes(teks)) {
+        tujuanBersih.push(teks);
+      }
+    }
+    if (tujuanBersih.length > 2) {
+      return responsError("Tujuan utama maksimal 2 pilihan.", 400);
+    }
+    dataUpdate.tujuanUtama = tujuanBersih;
+  }
+
+  if (Object.keys(dataUpdate).length === 0) {
+    return responsError(
+      "Tidak ada perubahan profil yang dikirim untuk diperbarui.",
+      400
+    );
+  }
+
+  try {
+    const record = await prisma.user.update({
+      where: { id: user.id },
+      data: dataUpdate,
+      select: {
+        id: true,
+        nama: true,
+        email: true,
+        authProvider: true,
+        tahunLahir: true,
+        isAdult: true,
+        statusPengguna: true,
+        tujuanUtama: true,
+        createdAt: true,
+        confidenceLogs: {
+          orderBy: { tanggal: "asc" },
+          select: {
+            id: true,
+            nilai: true,
+            konteks: true,
+            tanggal: true,
+          },
+        },
+        consents: {
+          orderBy: [{ grantedAt: "asc" }, { id: "asc" }],
+          select: {
+            id: true,
+            consentType: true,
+            docVersion: true,
+            status: true,
+            grantedAt: true,
+            revokedAt: true,
+          },
+        },
+      },
+    });
+
+    const consentDetails = ringkasConsentPengguna(record.consents);
+    const profil = {
+      id: record.id,
+      nama: record.nama,
+      email: record.email,
+      authProvider: record.authProvider,
+      tahunLahir: record.tahunLahir,
+      isAdult: record.isAdult,
+      statusPengguna: record.statusPengguna,
+      tujuanUtama: record.tujuanUtama,
+      createdAt: record.createdAt,
+      confidenceLogs: record.confidenceLogs,
+      consents: {
+        terms: consentDetails.TERMS_PRIVACY.granted,
+        voice: consentDetails.VOICE_RECORDING.granted,
+        ai: consentDetails.THIRD_PARTY_AI.granted,
+      },
+      consentDetails,
+    };
+
+    return NextResponse.json(
+      {
+        success: true,
+        message: "Profil berhasil diperbarui.",
+        profil,
+        data: profil,
+      },
+      { status: 200 }
+    );
+  } catch (error: unknown) {
+    console.error("Gagal memperbarui profil (PATCH):", error);
+    return responsError("Gagal memperbarui profil. Silakan coba lagi.", 500);
   }
 }
 

@@ -37,10 +37,34 @@ export type TranscriptSource =
 export type LessonSubTab = "video" | "article" | "quiz";
 
 /**
+ * Ringkasan status dan timestamp per consent untuk UI Profil
+ */
+export type ConsentTypeKey =
+  | "TERMS_PRIVACY"
+  | "VOICE_RECORDING"
+  | "THIRD_PARTY_AI";
+
+export interface ConsentDetailState {
+  granted: boolean;
+  docVersion: string;
+  grantedAt: string | null;
+  revokedAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface SelfConfidenceEntry {
+  id: string;
+  nilai: number;
+  konteks: string;
+  tanggal: string;
+}
+
+/**
  * State profil dan kuota pengguna di client frontend
  */
 export interface UserProfileState {
   nama: string;
+  email?: string;
   status: string;
   goals: string[];
   birthYear: number;
@@ -49,6 +73,7 @@ export interface UserProfileState {
   streak: number;
   confidenceInitial: number;
   confidenceCurrent: number;
+  confidenceLogs?: SelfConfidenceEntry[];
   sessionsLeft: number;
   sessionsMax: number;
   aiLeft: number;
@@ -58,6 +83,7 @@ export interface UserProfileState {
     voice: boolean;
     ai: boolean;
   };
+  consentDetails?: Record<ConsentTypeKey, ConsentDetailState>;
 }
 
 /**

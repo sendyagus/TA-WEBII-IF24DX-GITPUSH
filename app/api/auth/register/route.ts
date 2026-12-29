@@ -6,19 +6,13 @@ import {
   clearAdminSessionCookie,
   setUserSessionCookie,
 } from "@/lib/auth";
-
-const STATUS_PENGGUNA_VALID = [
-  "Mahasiswa",
-  "Fresh Graduate",
-  "Pekerja Muda",
-] as const;
-
-const TUJUAN_UTAMA_VALID = [
-  "Percakapan sehari-hari",
-  "Diskusi & kerja kelompok",
-  "Presentasi",
-  "Public speaking & organisasi",
-] as const;
+import {
+  CONSENT_DOC_VERSION,
+  STATUS_PENGGUNA_VALID,
+  TUJUAN_UTAMA_VALID,
+  validasiTahunLahirAgeGate,
+  validasiTigaConsentRegistrasi,
+} from "@/lib/registration-validation";
 
 function errorResponse(message: string, status: number) {
   return NextResponse.json(
@@ -33,10 +27,6 @@ function periodeKuotaHariIni(): string {
   return new Date(Date.now() + 6 * 60 * 60 * 1000)
     .toISOString()
     .slice(0, 10);
-}
-
-function tahunBerjalanWib(): number {
-  return new Date(Date.now() + 7 * 60 * 60 * 1000).getUTCFullYear();
 }
 
 export async function POST(req: NextRequest) {
@@ -56,7 +46,7 @@ export async function POST(req: NextRequest) {
   const statusPengguna = input.statusPengguna;
   const tujuanUtama = input.tujuanUtama;
   const percayaDiri = input.percayaDiri;
-  const consents = (input.consents ?? {}) as Record<string, unknown>;
+  const consents = input.consents;
 
   if (!nama) {
     return errorResponse("Nama wajib diisi.", 400);
@@ -67,21 +57,9 @@ export async function POST(req: NextRequest) {
   if (password.length < 8 || password.length > 128) {
     return errorResponse("Kata sandi harus 8 sampai 128 karakter.", 400);
   }
-  if (typeof tahunLahir !== "number" || !Number.isInteger(tahunLahir)) {
-    return errorResponse("Tahun lahir harus berupa bilangan bulat.", 400);
-  }
-  const tahunBerjalan = tahunBerjalanWib();
-  if (tahunBerjalan - tahunLahir < 18) {
-    return errorResponse(
-      "TAMPIL hanya untuk pengguna berusia 18 tahun ke atas, sehingga pendaftaran tidak dapat dilanjutkan dan data kamu tidak disimpan.",
-      400
-    );
-  }
-  if (tahunLahir < tahunBerjalan - 100) {
-    return errorResponse(
-      "Tahun lahir tidak valid. Periksa kembali tahun lahir kamu.",
-      400
-    );
+  const hasilAgeGate = validasiTahunLahirAgeGate(tahunLahir);
+  if (!hasilAgeGate.valid) {
+    return errorResponse(hasilAgeGate.message, 400);
   }
   if (
     typeof statusPengguna !== "string" ||
@@ -119,15 +97,9 @@ export async function POST(req: NextRequest) {
       400
     );
   }
-  if (
-    consents.terms !== true ||
-    consents.voice !== true ||
-    consents.ai !== true
-  ) {
-    return errorResponse(
-      "Ketiga persetujuan (syarat & privasi, perekaman suara, dan pemrosesan AI pihak ketiga) wajib disetujui untuk mendaftar.",
-      400
-    );
+  const hasilConsent = validasiTigaConsentRegistrasi(consents);
+  if (!hasilConsent.valid) {
+    return errorResponse(hasilConsent.message, 400);
   }
 
   try {
@@ -160,8 +132,8 @@ export async function POST(req: NextRequest) {
           nama,
           email,
           passwordHash,
-          tahunLahir,
-          isAdult: true,
+          tahunLahir: hasilAgeGate.tahunLahir,
+          isAdult: hasilAgeGate.isAdult,
           statusPengguna,
           tujuanUtama: tujuanUtama as string[],
         },
@@ -183,16 +155,19 @@ export async function POST(req: NextRequest) {
           {
             userId: created.id,
             consentType: "TERMS_PRIVACY",
+            docVersion: CONSENT_DOC_VERSION,
             status: "GRANTED",
           },
           {
             userId: created.id,
             consentType: "VOICE_RECORDING",
+            docVersion: CONSENT_DOC_VERSION,
             status: "GRANTED",
           },
           {
             userId: created.id,
             consentType: "THIRD_PARTY_AI",
+            docVersion: CONSENT_DOC_VERSION,
             status: "GRANTED",
           },
         ],

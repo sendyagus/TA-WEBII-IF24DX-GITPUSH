@@ -21,8 +21,17 @@ import {
  * selama memuat, komponen menampilkan state loading, dan bila gagal,
  * pesan error dari `studentError`.
  */
+const EMPTY_CONSENT_DETAIL = {
+  granted: false,
+  docVersion: "v1.4",
+  grantedAt: null,
+  revokedAt: null,
+  updatedAt: null,
+};
+
 const EMPTY_USER_PROFILE: UserProfileState = {
   nama: "",
+  email: "",
   status: "",
   goals: [],
   birthYear: 0,
@@ -31,6 +40,7 @@ const EMPTY_USER_PROFILE: UserProfileState = {
   streak: 0,
   confidenceInitial: 0,
   confidenceCurrent: 0,
+  confidenceLogs: [],
   sessionsLeft: 0,
   sessionsMax: 0,
   aiLeft: 0,
@@ -39,6 +49,11 @@ const EMPTY_USER_PROFILE: UserProfileState = {
     terms: false,
     voice: false,
     ai: false,
+  },
+  consentDetails: {
+    TERMS_PRIVACY: { ...EMPTY_CONSENT_DETAIL },
+    VOICE_RECORDING: { ...EMPTY_CONSENT_DETAIL },
+    THIRD_PARTY_AI: { ...EMPTY_CONSENT_DETAIL },
   },
 };
 

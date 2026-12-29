@@ -29,7 +29,7 @@ export function StudentShell({ children }: { children: ReactNode }) {
           completedLessonsCount={completedLessonsCount}
           totalLessonsCount={lessons.length}
         />
-        <main className="flex-1 min-w-0 space-y-6">{children}</main>
+        <main className="flex-1 min-w-0 w-full space-y-6">{children}</main>
       </div>
     </PracticeContext.Provider>
   );

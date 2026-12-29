@@ -393,10 +393,6 @@ export async function updateResource(
 
 export async function deleteResource(resource: AdminResource, id: string) {
   try {
-    if (resource === "materials") {
-      const tipeError = await checkMaterialTypeChange(id, data as MaterialData);
-      if (tipeError) return jsonError(tipeError, 400);
-    }
     if (resource === "quiz-questions") {
       const soalError = await checkQuizQuestionChange(id);
       if (soalError) return jsonError(soalError, 400);

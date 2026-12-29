@@ -1,9 +1,173 @@
 import { NextRequest, NextResponse } from "next/server";
+import type { ConsentStatus, ConsentType } from "@prisma/client";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { CONSENT_DOC_VERSION } from "@/lib/registration-validation";
+
+const TIPE_CONSENT_URUT: readonly ConsentType[] = [
+  "TERMS_PRIVACY",
+  "VOICE_RECORDING",
+  "THIRD_PARTY_AI",
+];
+
+interface ConsentRow {
+  id: string;
+  consentType: ConsentType;
+  docVersion: string;
+  status: ConsentStatus;
+  grantedAt: Date;
+  revokedAt: Date | null;
+}
+
+export interface RingkasanConsentItem {
+  consentType: ConsentType;
+  granted: boolean;
+  status: ConsentStatus;
+  docVersion: string;
+  grantedAt: string | null;
+  revokedAt: string | null;
+  updatedAt: string | null;
+}
+
+function ringkasConsentPengguna(
+  rows: ConsentRow[]
+): Record<ConsentType, RingkasanConsentItem> {
+  const terbaru = new Map<ConsentType, { row: ConsentRow; waktu: number }>();
+
+  for (const row of rows) {
+    const waktu = (
+      row.status === "REVOKED" ? (row.revokedAt ?? row.grantedAt) : row.grantedAt
+    ).getTime();
+    const sebelumnya = terbaru.get(row.consentType);
+    // Gunakan >= agar baris yang lebih akhir di urutan query menang saat timestamp sama.
+    if (!sebelumnya || waktu >= sebelumnya.waktu) {
+      terbaru.set(row.consentType, { row, waktu });
+    }
+  }
+
+  const hasil = {} as Record<ConsentType, RingkasanConsentItem>;
+  for (const tipe of TIPE_CONSENT_URUT) {
+    const row = terbaru.get(tipe)?.row;
+    if (!row) {
+      hasil[tipe] = {
+        consentType: tipe,
+        granted: false,
+        status: "REVOKED",
+        docVersion: CONSENT_DOC_VERSION,
+        grantedAt: null,
+        revokedAt: null,
+        updatedAt: null,
+      };
+      continue;
+    }
+
+    const isGranted = row.status === "GRANTED";
+    const waktuEfektif = isGranted
+      ? row.grantedAt
+      : (row.revokedAt ?? row.grantedAt);
+    hasil[tipe] = {
+      consentType: tipe,
+      granted: isGranted,
+      status: row.status,
+      docVersion: row.docVersion,
+      grantedAt: isGranted ? row.grantedAt.toISOString() : null,
+      revokedAt: isGranted ? null : waktuEfektif.toISOString(),
+      updatedAt: waktuEfektif.toISOString(),
+    };
+  }
+  return hasil;
+}
 
 function responsError(message: string, status: number) {
   return NextResponse.json({ success: false, message, data: null }, { status });
+}
+
+/**
+ * GET /api/student/profile
+ *
+ * Mengembalikan profil pengguna terautentikasi (email & tahunLahir read-only),
+ * riwayat SelfConfidenceLog, serta status dan timestamp terbaru 3 consent.
+ */
+export async function GET() {
+  const user = await getSessionUser();
+  if (!user || user.deletedAt) {
+    return responsError("Anda harus masuk terlebih dahulu.", 401);
+  }
+
+  try {
+    const record = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: {
+        id: true,
+        nama: true,
+        email: true,
+        authProvider: true,
+        tahunLahir: true,
+        isAdult: true,
+        statusPengguna: true,
+        tujuanUtama: true,
+        createdAt: true,
+        deletedAt: true,
+        confidenceLogs: {
+          orderBy: { tanggal: "asc" },
+          select: {
+            id: true,
+            nilai: true,
+            konteks: true,
+            tanggal: true,
+          },
+        },
+        consents: {
+          orderBy: [{ grantedAt: "asc" }, { id: "asc" }],
+          select: {
+            id: true,
+            consentType: true,
+            docVersion: true,
+            status: true,
+            grantedAt: true,
+            revokedAt: true,
+          },
+        },
+      },
+    });
+
+    if (!record || record.deletedAt) {
+      return responsError("Anda harus masuk terlebih dahulu.", 401);
+    }
+
+    const consentDetails = ringkasConsentPengguna(record.consents);
+    const profil = {
+      id: record.id,
+      nama: record.nama,
+      email: record.email,
+      authProvider: record.authProvider,
+      tahunLahir: record.tahunLahir,
+      isAdult: record.isAdult,
+      statusPengguna: record.statusPengguna,
+      tujuanUtama: record.tujuanUtama,
+      createdAt: record.createdAt,
+      confidenceLogs: record.confidenceLogs,
+      consents: {
+        terms: consentDetails.TERMS_PRIVACY.granted,
+        voice: consentDetails.VOICE_RECORDING.granted,
+        ai: consentDetails.THIRD_PARTY_AI.granted,
+      },
+      consentDetails,
+    };
+
+    return NextResponse.json(
+      {
+        success: true,
+        message: "Profil pengguna berhasil dimuat.",
+        profil,
+        data: profil,
+      },
+      { status: 200 }
+    );
+  } catch (error: unknown) {
+    console.error("Gagal membaca profil:", error);
+    return responsError("Gagal membaca profil. Silakan coba lagi.", 500);
+  }
 }
 
 /**

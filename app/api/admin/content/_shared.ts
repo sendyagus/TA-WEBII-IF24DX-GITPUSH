@@ -401,6 +401,26 @@ export async function deleteResource(resource: AdminResource, id: string) {
       const soalError = await checkQuizQuestionChange(id);
       if (soalError) return jsonError(soalError, 400);
     }
+    if (resource === "units") {
+      const jumlahLesson = await prisma.lesson.count({ where: { unitId: id } });
+      if (jumlahLesson > 0) {
+        return jsonError(
+          `Unit ini masih punya ${jumlahLesson} lesson sehingga belum bisa dihapus. Hapus atau pindahkan lesson-nya terlebih dahulu.`,
+          409
+        );
+      }
+    }
+    if (resource === "lessons") {
+      const jumlahMateri = await prisma.learningMaterial.count({
+        where: { lessonId: id },
+      });
+      if (jumlahMateri > 0) {
+        return jsonError(
+          `Lesson ini masih punya ${jumlahMateri} materi sehingga belum bisa dihapus. Hapus atau pindahkan materinya terlebih dahulu.`,
+          409
+        );
+      }
+    }
     switch (resource) {
       case "units":
         await prisma.unit.delete({ where: { id } });

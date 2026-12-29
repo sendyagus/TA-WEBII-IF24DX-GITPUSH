@@ -192,7 +192,11 @@ export function CurriculumManager({
       status: unitForm.status,
     });
     if (ok) {
-      setUnitForm(emptyUnitForm());
+      setUnitForm(
+        emptyUnitForm(
+          nextUrutan([...units.map((u) => u.urutan), Number(unitForm.urutan)])
+        )
+      );
       setOpenForm(null);
     }
   }
@@ -236,7 +240,7 @@ export function CurriculumManager({
         {/* ============================ UNIT ============================ */}
         <div className="p-6 rounded-2xl bg-white border border-slate-200 space-y-4">
           <SectionHeader label="Unit" title="Manajemen Unit Kurikulum" onAdd={() => {
-            setUnitForm(emptyUnitForm());
+            setUnitForm(emptyUnitForm(nextUrutan(units.map((u) => u.urutan))));
             setOpenForm("units");
           }} />
 
@@ -258,7 +262,7 @@ export function CurriculumManager({
                 <StatusSelect value={unitForm.status} onChange={(v) => setUnitForm({ ...unitForm, status: v })} />
               </Field>
               <div className="sm:col-span-2">
-                <FormButtons label="Unit" editing={unitForm.id !== null} busy={busy !== null} onCancel={() => { setUnitForm(emptyUnitForm()); setOpenForm(null); }} />
+                <FormButtons label="Unit" editing={unitForm.id !== null} busy={busy !== null} onCancel={() => { setUnitForm(emptyUnitForm(nextUrutan(units.map((u) => u.urutan)))); setOpenForm(null); }} />
               </div>
             </form>
           )}
@@ -302,7 +306,13 @@ export function CurriculumManager({
         {/* ============================ LESSON ============================ */}
         <div className="p-6 rounded-2xl bg-white border border-slate-200 space-y-4">
           <SectionHeader label="Lesson" title="Manajemen Lesson (ADM-3)" addDisabled={units.length === 0} onAdd={() => {
-            setLessonForm(emptyLessonForm(units[0]?.id ?? ""));
+            const unitId = units[0]?.id ?? "";
+            setLessonForm(
+              emptyLessonForm(
+                unitId,
+                nextUrutan(lessons.filter((l) => l.unitId === unitId).map((l) => l.urutan))
+              )
+            );
             setOpenForm("lessons");
           }} />
           {units.length === 0 && !isLoading && (

@@ -159,6 +159,11 @@ function reqOpsi(body: Record<string, unknown>): string[] {
     if (typeof item !== "string" || item.trim() === "") {
       throw new ValidationError(`Opsi jawaban ke-${index + 1} tidak boleh kosong.`);
     }
+    if (item.trim().length > 200) {
+      throw new ValidationError(
+        `Opsi jawaban ke-${index + 1} maksimal 200 karakter.`
+      );
+    }
     return item.trim();
   });
   const seen = new Set(opsi.map((o) => o.toLowerCase()));
@@ -280,10 +285,10 @@ export function parsePayload(resource: AdminContentResource, body: Record<string
       }
       return {
         materialId: reqString(body, "materialId", "Materi kuis"),
-        pertanyaan: reqString(body, "pertanyaan", "Pertanyaan"),
+        pertanyaan: reqString(body, "pertanyaan", "Pertanyaan", 500),
         opsi: opsi,
         jawabanBenar,
-        penjelasan: optString(body, "penjelasan", "Penjelasan"),
+        penjelasan: optString(body, "penjelasan", "Penjelasan", 1000),
         status: reqEnum(body, "status", "Status", CONTENT_STATUSES),
       } satisfies QuizQuestionData;
     }

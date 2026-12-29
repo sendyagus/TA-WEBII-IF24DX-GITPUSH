@@ -107,6 +107,15 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
   const [menyimpan, setMenyimpan] = useState(false);
   const [pesanSukses, setPesanSukses] = useState<string | null>(null);
   const [pesanError, setPesanError] = useState<string | null>(null);
+  const [consentVoice, setConsentVoice] = useState(user.consents.voice);
+  const [consentAi, setConsentAi] = useState(user.consents.ai);
+  const [menyimpanConsent, setMenyimpanConsent] = useState(false);
+  const [pesanSuksesConsent, setPesanSuksesConsent] = useState<string | null>(
+    null
+  );
+  const [pesanErrorConsent, setPesanErrorConsent] = useState<string | null>(
+    null
+  );
   const [dialogHapusTerbuka, setDialogHapusTerbuka] = useState(false);
 
   // Sinkronkan form setiap kali data profil dari server berubah
@@ -116,7 +125,15 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
     setNama(user.nama);
     setStatusPengguna(user.status);
     setTujuanUtama(user.goals.slice(0, 2));
-  }, [user.nama, user.status, user.goals]);
+    setConsentVoice(user.consents.voice);
+    setConsentAi(user.consents.ai);
+  }, [
+    user.nama,
+    user.status,
+    user.goals,
+    user.consents.voice,
+    user.consents.ai,
+  ]);
 
   const pilihanStatus: string[] =
     (STATUS_PENGGUNA_VALID as readonly string[]).includes(statusPengguna) ||
@@ -257,6 +274,55 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
     onShowToast("File JSON arsip profil & persetujuan berhasil diunduh (PRV-3).");
   }
 
+  async function handleSimpanConsent() {
+    setPesanSuksesConsent(null);
+    setPesanErrorConsent(null);
+
+    const payloadConsents: { voice?: boolean; ai?: boolean } = {};
+    if (consentVoice !== user.consents.voice) {
+      payloadConsents.voice = consentVoice;
+    }
+    if (consentAi !== user.consents.ai) {
+      payloadConsents.ai = consentAi;
+    }
+
+    if (Object.keys(payloadConsents).length === 0) {
+      return;
+    }
+
+    setMenyimpanConsent(true);
+    try {
+      const res = await fetch("/api/student/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ consents: payloadConsents }),
+      });
+      const json = (await res.json().catch(() => null)) as {
+        success?: boolean;
+        message?: string;
+      } | null;
+
+      if (!res.ok || !json?.success) {
+        setPesanErrorConsent(
+          json?.message || "Gagal memperbarui persetujuan. Silakan coba lagi."
+        );
+        return;
+      }
+
+      setPesanSuksesConsent(
+        "Pengaturan persetujuan berhasil disimpan secara terpisah."
+      );
+      onShowToast("Pengaturan persetujuan berhasil diperbarui.");
+      await refreshStudentData();
+    } catch {
+      setPesanErrorConsent(
+        "Tidak dapat terhubung ke server. Silakan coba lagi."
+      );
+    } finally {
+      setMenyimpanConsent(false);
+    }
+  }
+
   function handleKonfirmasiHapusAkun() {
     setDialogHapusTerbuka(false);
     onShowToast(
@@ -266,22 +332,50 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
 
   const consentsList = [
     {
+      key: "TERMS_PRIVACY" as const,
+      id: "consent-toggle-terms",
       title: "1. Syarat Ketentuan & Kebijakan Privasi",
-      description: "Wajib untuk akses platform pembelajaran dasar.",
+      description:
+        "Wajib aktif untuk akses platform pembelajaran dasar. Pencabutan persetujuan ini dilakukan melalui fitur Hapus Akun.",
       granted: user.consents.terms,
+      locked: true,
+      detail: user.consentDetails?.TERMS_PRIVACY,
+      onChange: undefined,
     },
     {
+      key: "VOICE_RECORDING" as const,
+      id: "consent-toggle-voice",
       title: "2. Izin Perekaman Suara (Microphone)",
       description:
-        "Dibutuhkan untuk Communication Test & evaluasi rumus CI.",
-      granted: user.consents.voice,
+        "Dibutuhkan untuk merekam suara pada Communication Test & evaluasi rumus CI.",
+      granted: consentVoice,
+      locked: false,
+      detail: user.consentDetails?.VOICE_RECORDING,
+      onChange: (checked: boolean) => {
+        setPesanSuksesConsent(null);
+        setPesanErrorConsent(null);
+        setConsentVoice(checked);
+      },
     },
     {
+      key: "THIRD_PARTY_AI" as const,
+      id: "consent-toggle-ai",
       title: "3. Pemrosesan AI Pihak Ketiga (Groq Whisper & LLM)",
-      description: "Transkripsi STT dan feedback mendalam AI coach.",
-      granted: user.consents.ai,
+      description:
+        "Transkripsi Speech-to-Text dan penilaian feedback AI di halaman Latihan.",
+      granted: consentAi,
+      locked: false,
+      detail: user.consentDetails?.THIRD_PARTY_AI,
+      onChange: (checked: boolean) => {
+        setPesanSuksesConsent(null);
+        setPesanErrorConsent(null);
+        setConsentAi(checked);
+      },
     },
   ];
+
+  const adaPerubahanConsent =
+    consentVoice !== user.consents.voice || consentAi !== user.consents.ai;
 
   const initialName = user.nama?.trim().charAt(0).toUpperCase() || "T";
 
@@ -689,29 +783,152 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="space-y-3 px-6 sm:px-8">
-          {consentsList.map((item) => (
-            <div
-              key={item.title}
-              className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:flex-row sm:items-center"
+        <CardContent className="space-y-4 px-6 sm:px-8">
+          {pesanSuksesConsent ? (
+            <Alert className="rounded-2xl border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900">
+              <CheckCircle2
+                className="size-4 text-emerald-600"
+                aria-hidden="true"
+              />
+              <AlertTitle className="text-sm font-bold text-emerald-900">
+                Persetujuan diperbarui
+              </AlertTitle>
+              <AlertDescription className="text-xs text-emerald-800">
+                {pesanSuksesConsent}
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
+          {pesanErrorConsent ? (
+            <Alert
+              variant="destructive"
+              className="rounded-2xl border-rose-200 bg-rose-50 px-4 py-3 text-rose-800"
             >
-              <div>
-                <p className="text-sm font-bold text-[#0F172A]">{item.title}</p>
-                <p className="mt-0.5 text-xs text-slate-600">
-                  {item.description}
-                </p>
-              </div>
-              <Badge
-                className={
-                  item.granted
-                    ? "h-7 bg-emerald-100 px-3 text-xs font-bold text-emerald-700 hover:bg-emerald-100"
-                    : "h-7 bg-amber-100 px-3 text-xs font-bold text-amber-800 hover:bg-amber-100"
-                }
-              >
-                {item.granted ? "Diberikan" : "Dicabut"}
-              </Badge>
-            </div>
-          ))}
+              <AlertCircle
+                className="size-4 text-rose-600"
+                aria-hidden="true"
+              />
+              <AlertTitle className="text-sm font-bold text-rose-900">
+                Gagal memperbarui persetujuan
+              </AlertTitle>
+              <AlertDescription className="text-xs text-rose-700">
+                {pesanErrorConsent}
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
+          {!consentVoice || !consentAi ? (
+            <Alert className="rounded-2xl border-amber-200 bg-amber-50 px-4 py-3 text-amber-900">
+              <AlertCircle
+                className="size-4 text-amber-600"
+                aria-hidden="true"
+              />
+              <AlertTitle className="text-sm font-bold text-amber-900">
+                Latihan &amp; AI Terkunci Sementara
+              </AlertTitle>
+              <AlertDescription className="text-xs text-amber-800">
+                Karena izin perekaman suara atau pemrosesan AI pihak ketiga
+                sedang nonaktif, fitur rekam dan penilaian Groq di halaman
+                Latihan akan ditolak hingga Anda mengaktifkannya kembali.
+              </AlertDescription>
+            </Alert>
+          ) : null}
+
+          <div className="space-y-3">
+            {consentsList.map((item) => {
+              const timestampLabel = item.detail?.granted
+                ? item.detail.grantedAt
+                  ? `Diberikan pada ${formatTanggalWib(item.detail.grantedAt)}`
+                  : "Status aktif"
+                : item.detail?.revokedAt
+                  ? `Dicabut pada ${formatTanggalWib(item.detail.revokedAt)}`
+                  : "Belum diberikan / dicabut";
+
+              return (
+                <div
+                  key={item.key}
+                  className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 sm:flex-row sm:items-center"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-bold text-[#0F172A]">
+                        {item.title}
+                      </p>
+                      <Badge
+                        variant="outline"
+                        className="border-slate-200 bg-white text-[11px] font-medium text-slate-500"
+                      >
+                        {item.detail?.docVersion || "v1.4"}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-slate-600">{item.description}</p>
+                    <p className="text-[11px] font-medium text-slate-500">
+                      {timestampLabel}
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 items-center gap-3">
+                    <Badge
+                      className={
+                        item.granted
+                          ? "h-7 bg-emerald-100 px-3 text-xs font-bold text-emerald-700 hover:bg-emerald-100"
+                          : "h-7 bg-amber-100 px-3 text-xs font-bold text-amber-800 hover:bg-amber-100"
+                      }
+                    >
+                      {item.granted ? "Diberikan" : "Dicabut"}
+                    </Badge>
+
+                    {item.locked ? (
+                      <span
+                        className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-500"
+                        title="Wajib aktif selama akun digunakan"
+                      >
+                        <Lock className="size-3.5" aria-hidden="true" />
+                        Terkunci
+                      </span>
+                    ) : (
+                      <label
+                        htmlFor={item.id}
+                        className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:border-[#4F46E5]"
+                      >
+                        <Checkbox
+                          id={item.id}
+                          checked={item.granted}
+                          onCheckedChange={(checked) =>
+                            item.onChange?.(Boolean(checked))
+                          }
+                          className="size-4.5 rounded-md border-slate-400 data-checked:border-[#4F46E5] data-checked:bg-[#4F46E5]"
+                        />
+                        <span>Aktif</span>
+                      </label>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div>
+            <Button
+              type="button"
+              onClick={handleSimpanConsent}
+              disabled={!adaPerubahanConsent || menyimpanConsent}
+              aria-busy={menyimpanConsent}
+              className="h-11 rounded-2xl bg-gradient-to-r from-[#4F46E5] to-[#8B5CF6] px-6 text-sm font-bold text-white shadow-[0_8px_20px_rgba(79,70,229,0.24)] transition hover:brightness-105 focus-visible:ring-4 focus-visible:ring-[#4F46E5]/30 disabled:opacity-55"
+            >
+              {menyimpanConsent ? (
+                <LoaderCircle
+                  className="size-4 animate-spin"
+                  aria-hidden="true"
+                />
+              ) : (
+                <ShieldCheck className="size-4" aria-hidden="true" />
+              )}
+              {menyimpanConsent
+                ? "Menyimpan Persetujuan..."
+                : "Simpan Pengaturan Consent"}
+            </Button>
+          </div>
         </CardContent>
       </Card>
 

@@ -8,14 +8,15 @@ function responsError(message: string, status: number) {
 
 /**
  * PUT /api/student/profile
- * Body: { nama, statusPengguna, tujuanUtama, tahunLahir }
+ * Body: { nama, statusPengguna, tujuanUtama, tahunLahir?, email? }
  *
- * Memperbarui profil dasar pengguna yang sedang login. Profil yang
- * dikembalikan tidak pernah menyertakan passwordHash.
+ * Memperbarui profil dasar non-sensitif pengguna yang sedang login.
+ * Field email dan tahunLahir bersifat tetap (read-only); percobaan
+ * mengubahnya ditolak HTTP 400.
  */
 export async function PUT(req: NextRequest) {
   const user = await getSessionUser();
-  if (!user) {
+  if (!user || user.deletedAt) {
     return responsError("Anda harus masuk terlebih dahulu.", 401);
   }
 
@@ -26,12 +27,31 @@ export async function PUT(req: NextRequest) {
     return responsError("Body permintaan bukan JSON yang valid.", 400);
   }
 
-  const { nama, statusPengguna, tujuanUtama, tahunLahir } = (body ?? {}) as {
+  const { nama, statusPengguna, tujuanUtama, tahunLahir, email } = (body ??
+    {}) as {
     nama?: unknown;
     statusPengguna?: unknown;
     tujuanUtama?: unknown;
     tahunLahir?: unknown;
+    email?: unknown;
   };
+
+  if (
+    email !== undefined &&
+    (typeof email !== "string" || email.trim().toLowerCase() !== user.email)
+  ) {
+    return responsError(
+      "Email bersifat tetap (read-only) dan tidak dapat diubah.",
+      400
+    );
+  }
+
+  if (tahunLahir !== undefined && tahunLahir !== user.tahunLahir) {
+    return responsError(
+      "Tahun lahir bersifat tetap (read-only) dan tidak dapat diubah demi menjaga integritas Age Gate 18+.",
+      400
+    );
+  }
 
   if (typeof nama !== "string" || nama.trim() === "") {
     return responsError("Nama tidak boleh kosong.", 400);
@@ -75,19 +95,6 @@ export async function PUT(req: NextRequest) {
     return responsError("Tujuan utama maksimal 2 pilihan.", 400);
   }
 
-  const tahunSekarang = new Date().getFullYear();
-  if (
-    typeof tahunLahir !== "number" ||
-    !Number.isInteger(tahunLahir) ||
-    tahunLahir < 1900 ||
-    tahunSekarang - tahunLahir < 18
-  ) {
-    return responsError(
-      "Tahun lahir tidak valid. Pengguna harus berusia minimal 18 tahun.",
-      400
-    );
-  }
-
   try {
     const profil = await prisma.user.update({
       where: { id: user.id },
@@ -95,8 +102,6 @@ export async function PUT(req: NextRequest) {
         nama: nama.trim(),
         statusPengguna: statusBersih,
         tujuanUtama: tujuanBersih,
-        tahunLahir,
-        isAdult: true,
       },
       select: {
         id: true,

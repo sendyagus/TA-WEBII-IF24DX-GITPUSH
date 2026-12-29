@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import type { AdminUser, User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 
@@ -159,6 +160,7 @@ export async function clearAdminSessionCookie(): Promise<void> {
  * token tidak valid / akun sudah dihapus.
  */
 export async function getSessionUser(): Promise<User | null> {
+  await connection();
   const cookieStore = await cookies();
   const token = cookieStore.get(USER_SESSION_COOKIE)?.value;
   if (!token) {
@@ -180,6 +182,7 @@ export async function getSessionUser(): Promise<User | null> {
  * token tidak valid / status admin bukan "active".
  */
 export async function getSessionAdmin(): Promise<AdminUser | null> {
+  await connection();
   const cookieStore = await cookies();
   const token = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
   if (!token) {

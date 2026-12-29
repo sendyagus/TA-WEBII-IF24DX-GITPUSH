@@ -49,7 +49,7 @@ export function StudentSidebar({
   const isProfilActive = pathname.startsWith("/profil");
 
   return (
-    <aside className="flex flex-col w-72 shrink-0 gap-5 sticky top-[76px] self-start max-h-[calc(100vh-88px)] overflow-y-auto">
+    <aside className="flex flex-col w-full lg:w-72 shrink-0 gap-5 lg:sticky lg:top-[76px] lg:self-start lg:max-h-[calc(100vh-88px)] lg:overflow-y-auto">
       <div className="card-tampil p-5 flex flex-col gap-4">
         <div className="flex items-center gap-3 pb-4 border-b border-slate-200">
           <div className="w-11 h-11 rounded-2xl bg-tampil-primary-grad text-white flex items-center justify-center font-bold text-lg shadow-sm">

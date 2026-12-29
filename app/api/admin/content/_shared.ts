@@ -137,6 +137,19 @@ async function checkDuplicateName(
     if (dup)
       return "Judul lesson tersebut sudah dipakai lesson lain di unit yang sama. Gunakan judul yang berbeda.";
   }
+  if (resource === "materials") {
+    const d = data as MaterialData;
+    const dup = await prisma.learningMaterial.findFirst({
+      where: {
+        lessonId: d.lessonId,
+        judul: { equals: d.judul, mode: "insensitive" },
+        ...notSelf,
+      },
+      select: { id: true },
+    });
+    if (dup)
+      return "Judul materi tersebut sudah dipakai materi lain di lesson yang sama. Gunakan judul yang berbeda.";
+  }
   return null;
 }
 

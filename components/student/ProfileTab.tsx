@@ -944,69 +944,103 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
           </CardDescription>
         </CardHeader>
 
-        <CardContent className="flex flex-wrap items-center justify-between gap-3 px-6 sm:px-8">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={handleUnduhData}
-            className="h-11 rounded-2xl border-indigo-200 bg-white px-5 text-xs font-bold text-[#4F46E5] hover:border-[#4F46E5] hover:bg-indigo-50 sm:text-sm"
-          >
-            <Download className="size-4" aria-hidden="true" />
-            Unduh Data Saya (PRV-3)
-          </Button>
+        <CardContent className="space-y-4 px-6 sm:px-8">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+              <p className="text-xs font-bold text-[#0F172A]">
+                Minimisasi Data (Tahun Lahir)
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                Sistem hanya menyimpan tahun lahir ({user.birthYear || "-"})
+                untuk verifikasi usia 18+ tanpa tanggal lahir lengkap atau
+                dokumen identitas.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+              <p className="text-xs font-bold text-[#0F172A]">
+                Retensi Audio 30 Hari (PRV-1)
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                Rekaman audio latihan memiliki batas retensi otomatis maksimal
+                30 hari sebelum dibersihkan dari penyimpanan.
+              </p>
+            </div>
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4">
+              <p className="text-xs font-bold text-[#0F172A]">
+                Transparansi Akses AI (Groq)
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                Audio dan transkrip hanya diproses oleh Groq (Whisper STT &amp;
+                LLM) apabila persetujuan #2 dan #3 aktif. Kunci API tersimpan
+                aman di server.
+              </p>
+            </div>
+          </div>
 
-          <Dialog
-            open={dialogHapusTerbuka}
-            onOpenChange={setDialogHapusTerbuka}
-          >
-            <DialogTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="destructive"
-                  className="h-11 rounded-2xl border border-rose-200 bg-rose-50 px-5 text-xs font-bold text-rose-700 hover:bg-rose-100 sm:text-sm"
-                />
-              }
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={handleUnduhData}
+              className="h-11 rounded-2xl border-indigo-200 bg-white px-5 text-xs font-bold text-[#4F46E5] hover:border-[#4F46E5] hover:bg-indigo-50 sm:text-sm"
             >
-              <Trash2 className="size-4" aria-hidden="true" />
-              Hapus Akun &amp; Data (PRV-2)
-            </DialogTrigger>
+              <Download className="size-4" aria-hidden="true" />
+              Unduh Data Saya (PRV-3)
+            </Button>
 
-            <DialogContent className="rounded-[20px] border border-slate-200 bg-white p-6 sm:max-w-md">
-              <DialogHeader>
-                <DialogTitle className="text-lg font-bold text-[#0F172A]">
-                  Konfirmasi Penghapusan Akun &amp; Data
-                </DialogTitle>
-                <DialogDescription className="text-sm leading-relaxed text-slate-600">
-                  Permintaan ini akan memicu proses pembersihan seluruh data
-                  akun, progres pembelajaran, dan rekaman latihan kamu dalam
-                  batas retensi maksimal 30 hari.
-                </DialogDescription>
-              </DialogHeader>
+            <Dialog
+              open={dialogHapusTerbuka}
+              onOpenChange={setDialogHapusTerbuka}
+            >
+              <DialogTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    className="h-11 rounded-2xl border border-rose-200 bg-rose-50 px-5 text-xs font-bold text-rose-700 hover:bg-rose-100 sm:text-sm"
+                  />
+                }
+              >
+                <Trash2 className="size-4" aria-hidden="true" />
+                Hapus Akun &amp; Data (PRV-2)
+              </DialogTrigger>
 
-              <DialogFooter className="mt-2 bg-transparent p-0 sm:mx-0 sm:mb-0 sm:border-t-0">
-                <DialogClose
-                  render={
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="h-11 rounded-2xl border-slate-300 px-4 text-sm font-semibold"
-                    />
-                  }
-                >
-                  Batal
-                </DialogClose>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  onClick={handleKonfirmasiHapusAkun}
-                  className="h-11 rounded-2xl bg-rose-600 px-4 text-sm font-bold text-white hover:bg-rose-700"
-                >
-                  Ya, Ajukan Penghapusan
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+              <DialogContent className="rounded-[20px] border border-slate-200 bg-white p-6 sm:max-w-md">
+                <DialogHeader>
+                  <DialogTitle className="text-lg font-bold text-[#0F172A]">
+                    Konfirmasi Penghapusan Akun &amp; Data
+                  </DialogTitle>
+                  <DialogDescription className="text-sm leading-relaxed text-slate-600">
+                    Permintaan ini akan memicu proses pembersihan seluruh data
+                    akun, progres pembelajaran, dan rekaman latihan kamu dalam
+                    batas retensi maksimal 30 hari.
+                  </DialogDescription>
+                </DialogHeader>
+
+                <DialogFooter className="mt-2 bg-transparent p-0 sm:mx-0 sm:mb-0 sm:border-t-0">
+                  <DialogClose
+                    render={
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-11 rounded-2xl border-slate-300 px-4 text-sm font-semibold"
+                      />
+                    }
+                  >
+                    Batal
+                  </DialogClose>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    onClick={handleKonfirmasiHapusAkun}
+                    className="h-11 rounded-2xl bg-rose-600 px-4 text-sm font-bold text-white hover:bg-rose-700"
+                  >
+                    Ya, Ajukan Penghapusan
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          </div>
         </CardContent>
       </Card>
     </div>

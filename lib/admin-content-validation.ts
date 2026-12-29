@@ -220,7 +220,7 @@ export function parsePayload(resource: AdminContentResource, body: Record<string
     case "lessons":
       return {
         unitId: reqString(body, "unitId", "Unit"),
-        judul: reqString(body, "judul", "Judul lesson"),
+        judul: reqString(body, "judul", "Judul lesson", 120),
         urutan: reqInt(body, "urutan", "Urutan", 1, 100),
         targetAspek: reqEnum(body, "targetAspek", "Target aspek", ASPECTS),
         status: reqEnum(body, "status", "Status", CONTENT_STATUSES),

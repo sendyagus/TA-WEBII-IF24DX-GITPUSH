@@ -64,6 +64,10 @@ export async function GET(req: NextRequest) {
       orderBy: [{ lessonId: "asc" }, { createdAt: "asc" }],
     });
 
+    const quizQuestions = await prisma.quizQuestion.findMany({
+      orderBy: [{ materialId: "asc" }, { id: "asc" }],
+    });
+
     const rawCaseStudies = await prisma.caseStudy.findMany({
       orderBy: { createdAt: "desc" },
     });
@@ -120,6 +124,7 @@ export async function GET(req: NextRequest) {
           units,
           lessons,
           materials,
+          quizQuestions,
           caseStudies,
           recentSessions,
         },

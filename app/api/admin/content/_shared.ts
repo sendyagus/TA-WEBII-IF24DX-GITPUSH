@@ -5,12 +5,13 @@ import { getSessionAdmin } from "@/lib/auth";
 import { normalizeKeyPoints } from "@/lib/api-normalizers";
 
 // Helper bersama untuk CRUD konten admin.
-// Resource yang didukung persis empat: case-studies, units, lessons, materials.
+// Resource yang didukung: case-studies, units, lessons, materials, quiz-questions.
 export const ADMIN_RESOURCES = [
   "case-studies",
   "units",
   "lessons",
   "materials",
+  "quiz-questions",
 ] as const;
 export type AdminResource = (typeof ADMIN_RESOURCES)[number];
 
@@ -19,6 +20,7 @@ export const RESOURCE_LABEL: Record<AdminResource, string> = {
   units: "Unit",
   lessons: "Lesson",
   materials: "Materi",
+  "quiz-questions": "Soal kuis",
 };
 
 const CONTENT_STATUSES = ["DRAFT", "PUBLISHED", "UNPUBLISHED"] as const;
@@ -188,6 +190,26 @@ function reqKeyPoints(body: Record<string, unknown>) {
   });
 }
 
+function reqOpsi(body: Record<string, unknown>): string[] {
+  const value = body.opsi;
+  if (!Array.isArray(value) || value.length < 2 || value.length > 6) {
+    throw new ValidationError(
+      'Field "Opsi jawaban" wajib berisi 2 sampai 6 opsi.'
+    );
+  }
+  const opsi = value.map((item, index) => {
+    if (typeof item !== "string" || item.trim() === "") {
+      throw new ValidationError(`Opsi jawaban ke-${index + 1} tidak boleh kosong.`);
+    }
+    return item.trim();
+  });
+  const seen = new Set(opsi.map((o) => o.toLowerCase()));
+  if (seen.size !== opsi.length) {
+    throw new ValidationError("Opsi jawaban tidak boleh ada yang sama persis.");
+  }
+  return opsi;
+}
+
 // --- Payload per resource (sudah tervalidasi, siap ke Prisma) --------------
 
 type UnitData = { nama: string; konteks: string; urutan: number; status: ContentStatus };
@@ -209,6 +231,14 @@ type MaterialData = {
   isRequired: boolean;
   status: ContentStatus;
 };
+type QuizQuestionData = {
+  materialId: string;
+  pertanyaan: string;
+  opsi: Prisma.InputJsonValue;
+  jawabanBenar: number;
+  penjelasan: string | null;
+  status: ContentStatus;
+};
 type CaseStudyData = {
   judul: string;
   konteks: string;
@@ -226,29 +256,79 @@ function parsePayload(resource: AdminResource, body: Record<string, unknown>) {
       return {
         nama: reqString(body, "nama", "Nama unit"),
         konteks: reqString(body, "konteks", "Konteks"),
-        urutan: reqInt(body, "urutan", "Urutan", 1),
+        urutan: reqInt(body, "urutan", "Urutan", 1, 100),
         status: reqEnum(body, "status", "Status", CONTENT_STATUSES),
       } satisfies UnitData;
     case "lessons":
       return {
         unitId: reqString(body, "unitId", "Unit"),
         judul: reqString(body, "judul", "Judul lesson"),
-        urutan: reqInt(body, "urutan", "Urutan", 1),
+        urutan: reqInt(body, "urutan", "Urutan", 1, 100),
         targetAspek: reqEnum(body, "targetAspek", "Target aspek", ASPECTS),
         status: reqEnum(body, "status", "Status", CONTENT_STATUSES),
       } satisfies LessonData;
-    case "materials":
-      return {
+    case "materials": {
+      const materi = {
         lessonId: reqString(body, "lessonId", "Lesson"),
         judul: reqString(body, "judul", "Judul materi"),
         tipe: reqEnum(body, "tipe", "Tipe materi", MATERIAL_TYPES),
         deskripsi: optString(body, "deskripsi", "Deskripsi"),
         contentUrl: optString(body, "contentUrl", "URL konten"),
         isiArtikel: optString(body, "isiArtikel", "Isi artikel"),
-        xpReward: reqInt(body, "xpReward", "XP reward", 0),
+        xpReward: reqInt(body, "xpReward", "XP reward", 0, 500),
         isRequired: reqBoolean(body, "isRequired", "Wajib dikerjakan"),
         status: reqEnum(body, "status", "Status", CONTENT_STATUSES),
       } satisfies MaterialData;
+      // Materi terbit harus bisa dibuka mahasiswa: Video wajib URL valid,
+      // Artikel wajib ada isinya. Draft boleh belum lengkap.
+      if (materi.status === "PUBLISHED" && materi.tipe === "VIDEO") {
+        if (!materi.contentUrl) {
+          throw new ValidationError(
+            "Materi Video yang diterbitkan wajib punya URL konten. Isi URL-nya atau simpan sebagai Draft."
+          );
+        }
+        let url: URL;
+        try {
+          url = new URL(materi.contentUrl);
+        } catch {
+          throw new ValidationError(
+            "URL konten materi Video tidak valid. Gunakan alamat lengkap, mis. https://..."
+          );
+        }
+        if (url.protocol !== "http:" && url.protocol !== "https:") {
+          throw new ValidationError(
+            "URL konten materi Video harus diawali http:// atau https://."
+          );
+        }
+      }
+      if (
+        materi.status === "PUBLISHED" &&
+        materi.tipe === "ARTIKEL" &&
+        !materi.isiArtikel
+      ) {
+        throw new ValidationError(
+          "Materi Artikel yang diterbitkan wajib punya isi artikel. Isi teksnya atau simpan sebagai Draft."
+        );
+      }
+      return materi;
+    }
+    case "quiz-questions": {
+      const opsi = reqOpsi(body);
+      const jawabanBenar = reqInt(body, "jawabanBenar", "Jawaban benar", 0);
+      if (jawabanBenar >= opsi.length) {
+        throw new ValidationError(
+          `Jawaban benar harus menunjuk salah satu dari ${opsi.length} opsi yang ada.`
+        );
+      }
+      return {
+        materialId: reqString(body, "materialId", "Materi kuis"),
+        pertanyaan: reqString(body, "pertanyaan", "Pertanyaan"),
+        opsi: opsi as unknown as Prisma.InputJsonValue,
+        jawabanBenar,
+        penjelasan: optString(body, "penjelasan", "Penjelasan"),
+        status: reqEnum(body, "status", "Status", CONTENT_STATUSES),
+      } satisfies QuizQuestionData;
+    }
     case "case-studies":
       return {
         judul: reqString(body, "judul", "Judul studi kasus"),
@@ -274,6 +354,16 @@ async function checkForeignKeys(
       select: { id: true },
     });
     if (!unit) return "Unit yang dipilih tidak ditemukan. Muat ulang data lalu coba lagi.";
+  }
+  if (resource === "quiz-questions") {
+    const material = await prisma.learningMaterial.findUnique({
+      where: { id: (data as QuizQuestionData).materialId },
+      select: { id: true, tipe: true },
+    });
+    if (!material)
+      return "Materi kuis yang dipilih tidak ditemukan. Muat ulang data lalu coba lagi.";
+    if (material.tipe !== "KUIS")
+      return "Soal hanya bisa ditambahkan ke materi bertipe Kuis.";
   }
   if (resource === "materials") {
     const lesson = await prisma.lesson.findUnique({
@@ -374,6 +464,11 @@ export async function createResource(
           data: data as MaterialData,
         });
         break;
+      case "quiz-questions":
+        created = await prisma.quizQuestion.create({
+          data: data as QuizQuestionData,
+        });
+        break;
       case "case-studies":
         created = await prisma.caseStudy.create({
           data: { ...(data as CaseStudyData), createdById: adminId },
@@ -424,6 +519,12 @@ export async function updateResource(
           data: data as MaterialData,
         });
         break;
+      case "quiz-questions":
+        updated = await prisma.quizQuestion.update({
+          where: { id },
+          data: data as QuizQuestionData,
+        });
+        break;
       case "case-studies":
         updated = await prisma.caseStudy.update({
           where: { id },
@@ -451,6 +552,9 @@ export async function deleteResource(resource: AdminResource, id: string) {
         break;
       case "materials":
         await prisma.learningMaterial.delete({ where: { id } });
+        break;
+      case "quiz-questions":
+        await prisma.quizQuestion.delete({ where: { id } });
         break;
       case "case-studies":
         await prisma.caseStudy.delete({ where: { id } });

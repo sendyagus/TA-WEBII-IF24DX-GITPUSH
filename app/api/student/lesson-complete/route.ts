@@ -23,12 +23,15 @@ interface JawabanKuis {
  * XP satu kali saja per lesson (dicek lewat XPLog sumberAktivitas "lesson"
  * dengan refId = lessonId), sehingga panggilan berulang bersifat idempoten.
  *
+ * Aturan berurutan (sequential unlock):
+ * Lesson hanya dapat diselesaikan bila seluruh lesson sebelumnya (berdasarkan
+ * urutan Unit lalu urutan Lesson yang berstatus PUBLISHED) telah selesai.
+ *
  * Bila lesson memiliki kuis (soal PUBLISHED pada materi KUIS yang
  * PUBLISHED), jawaban dinilai di server dari jawabanBenar di database;
  * skor kiriman klien diabaikan. Lesson hanya ditandai selesai (dan XP
  * diberikan) bila skor >= 60. Skor percobaan yang belum lulus tetap
  * disimpan di UserProgress agar persisten, tanpa menandai selesai.
- * Bila lesson tidak memiliki kuis, lesson boleh langsung ditandai selesai.
  */
 export async function POST(req: NextRequest) {
   const user = await getSessionUser();
@@ -48,7 +51,11 @@ export async function POST(req: NextRequest) {
     body = await req.json();
   } catch {
     return NextResponse.json(
-      { success: false, message: "Body permintaan bukan JSON yang valid.", data: null },
+      {
+        success: false,
+        message: "Body permintaan bukan JSON yang valid.",
+        data: null,
+      },
       { status: 400 }
     );
   }
@@ -112,10 +119,7 @@ export async function POST(req: NextRequest) {
   const lesson = await prisma.lesson.findUnique({
     where: { id: lessonId },
     include: {
-      unit: { select: { status: true } },
-      // XP hanya dari materi yang diterbitkan; soal kuis juga hanya yang
-      // diterbitkan pada materi KUIS yang diterbitkan (sama dengan yang
-      // dikirim student/data ke browser, tanpa jawabanBenar).
+      unit: { select: { id: true, urutan: true, status: true } },
       materials: {
         where: { status: "PUBLISHED" },
         select: {
@@ -140,6 +144,49 @@ export async function POST(req: NextRequest) {
       { success: false, message: "Lesson tidak ditemukan.", data: null },
       { status: 404 }
     );
+  }
+
+  // Validasi urutan beruntun (sequential unlock):
+  // Pastikan seluruh lesson PUBLISHED sebelum lesson ini sudah completed.
+  const daftarUnitPublished = await prisma.unit.findMany({
+    where: { status: "PUBLISHED" },
+    orderBy: [{ urutan: "asc" }, { id: "asc" }],
+    select: {
+      id: true,
+      lessons: {
+        where: { status: "PUBLISHED" },
+        orderBy: [{ urutan: "asc" }, { id: "asc" }],
+        select: { id: true },
+      },
+    },
+  });
+
+  const urutanSemuaLesson = daftarUnitPublished.flatMap((u) =>
+    u.lessons.map((l) => l.id)
+  );
+  const indeksTarget = urutanSemuaLesson.indexOf(lesson.id);
+
+  if (indeksTarget > 0) {
+    const idLessonPrasyarat = urutanSemuaLesson.slice(0, indeksTarget);
+    const jumlahPrasyaratSelesai = await prisma.userProgress.count({
+      where: {
+        userId: user.id,
+        lessonId: { in: idLessonPrasyarat },
+        status: "completed",
+      },
+    });
+
+    if (jumlahPrasyaratSelesai < idLessonPrasyarat.length) {
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            "Lesson ini masih terkunci. Selesaikan lesson sebelumnya secara berurutan terlebih dahulu.",
+          data: null,
+        },
+        { status: 403 }
+      );
+    }
   }
 
   const soalKuis = lesson.materials
@@ -177,8 +224,7 @@ export async function POST(req: NextRequest) {
       scoreKuis = Math.round((benar / soalKuis.length) * 100);
     }
   }
-  const lulusKuis =
-    scoreKuis === null ? null : scoreKuis >= SKOR_LULUS_KUIS;
+  const lulusKuis = scoreKuis === null ? null : scoreKuis >= SKOR_LULUS_KUIS;
 
   const totalXpMateri = lesson.materials.reduce(
     (jumlah, materi) => jumlah + materi.xpReward,
@@ -235,20 +281,20 @@ export async function POST(req: NextRequest) {
           sudahSelesaiSebelumnya && progressSebelumnya
             ? progressSebelumnya
             : await tx.userProgress.upsert({
-              where: { userId_lessonId: { userId: user.id, lessonId } },
-              create: {
-                userId: user.id,
-                lessonId,
-                status: "completed",
-                scoreKuis: punyaKuis ? scoreKuis : null,
-                completedAt: new Date(),
-              },
-              update: {
-                status: "completed",
-                completedAt: progressSebelumnya?.completedAt ?? new Date(),
-                ...(punyaKuis ? { scoreKuis } : {}),
-              },
-            });
+                where: { userId_lessonId: { userId: user.id, lessonId } },
+                create: {
+                  userId: user.id,
+                  lessonId,
+                  status: "completed",
+                  scoreKuis: punyaKuis ? scoreKuis : null,
+                  completedAt: new Date(),
+                },
+                update: {
+                  status: "completed",
+                  completedAt: progressSebelumnya?.completedAt ?? new Date(),
+                  ...(punyaKuis ? { scoreKuis } : {}),
+                },
+              });
 
         const xpSudahDiberikan = await tx.xPLog.findFirst({
           where: {
@@ -297,7 +343,6 @@ export async function POST(req: NextRequest) {
           xpDiberikan: xpLesson,
           totalXp,
           level,
-          // XP baru saja diberikan pada panggilan ini.
           sudahSelesaiSebelumnya: false,
         };
       },
@@ -320,8 +365,6 @@ export async function POST(req: NextRequest) {
       lessonId,
       status: hasil.progress.status,
       completedAt: hasil.progress.completedAt,
-      // Skor hasil penilaian server untuk percobaan ini; bila tidak ada
-      // kuis/jawaban, skor tersimpan sebelumnya.
       scoreKuis: scoreKuis ?? hasil.progress.scoreKuis,
       lulus: punyaKuis ? lulusKuis : null,
       jumlahBenar,

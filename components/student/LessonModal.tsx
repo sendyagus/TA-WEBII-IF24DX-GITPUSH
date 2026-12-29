@@ -135,8 +135,6 @@ export function LessonModal({
   onChangeSubTab,
 }: LessonModalProps) {
   const { refreshStudentData, showToast } = useTampilApp();
-  // State awal dari lesson saat modal dibuka; parent memberi key per lesson
-  // agar state kuis tidak terbawa antar-lesson.
   const [mengirim, setMengirim] = useState(false);
   const [sudahSelesai, setSudahSelesai] = useState(lesson?.completed ?? false);
   const [pesanSelesai, setPesanSelesai] = useState<string | null>(
@@ -204,7 +202,6 @@ export function LessonModal({
       }
 
       if (json.data?.lulus === false) {
-        // Belum lulus: lesson belum selesai, XP belum diberikan.
         showToast(
           `Skor kuis ${json.data.scoreKuis}%. Belum lulus, silakan coba lagi.`
         );
@@ -250,16 +247,16 @@ export function LessonModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      <div className="card-tampil max-w-4xl w-full p-6 sm:p-8 space-y-6 my-8 max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+      <div className="card-tampil max-w-4xl w-full p-5 sm:p-8 space-y-5 sm:space-y-6 my-6 sm:my-8 max-h-[92vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">
-          <div>
+          <div className="min-w-0">
             <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700">
               {typeof unitUrutan === "number"
                 ? `Unit ${unitUrutan} • Lesson ${lesson.urutan}`
                 : `Lesson ${lesson.urutan}`}
             </span>
-            <h2 className="text-xl font-bold text-slate-900 mt-2">
+            <h2 className="text-lg sm:text-xl font-bold text-slate-900 mt-2">
               {lesson.judul}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
@@ -268,18 +265,21 @@ export function LessonModal({
             </p>
           </div>
           <button
+            type="button"
+            aria-label="Tutup materi"
             onClick={onClose}
-            className="p-2 rounded-xl hover:bg-slate-100 text-slate-500"
+            className="p-2 rounded-xl hover:bg-slate-100 text-slate-500 shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Sub-tabs: Video, Artikel, Kuis */}
-        <div className="grid grid-cols-3 gap-2 bg-slate-100 p-1.5 rounded-2xl text-xs font-bold">
+        <div className="grid grid-cols-3 gap-1.5 sm:gap-2 bg-slate-100 p-1.5 rounded-2xl text-xs font-bold">
           <button
+            type="button"
             onClick={() => onChangeSubTab("video")}
-            className={`py-2 px-3 rounded-xl transition ${
+            className={`py-2 px-2 sm:px-3 rounded-xl transition ${
               subTab === "video"
                 ? "bg-white text-indigo-600 shadow-sm"
                 : "text-slate-600"
@@ -288,8 +288,9 @@ export function LessonModal({
             1. Video
           </button>
           <button
+            type="button"
             onClick={() => onChangeSubTab("article")}
-            className={`py-2 px-3 rounded-xl transition ${
+            className={`py-2 px-2 sm:px-3 rounded-xl transition ${
               subTab === "article"
                 ? "bg-white text-indigo-600 shadow-sm"
                 : "text-slate-600"
@@ -298,18 +299,19 @@ export function LessonModal({
             2. Artikel
           </button>
           <button
+            type="button"
             onClick={() => onChangeSubTab("quiz")}
-            className={`py-2 px-3 rounded-xl transition ${
+            className={`py-2 px-2 sm:px-3 rounded-xl transition ${
               subTab === "quiz"
                 ? "bg-white text-indigo-600 shadow-sm"
                 : "text-slate-600"
             }`}
           >
-            3. Kuis{punyaKuis ? " (Lulus ≥60%)" : ""}
+            3. Kuis{punyaKuis ? " (≥60%)" : ""}
           </button>
         </div>
 
-        {/* Sub-view: Video dari materi VIDEO lesson ini */}
+        {/* Sub-view: Video */}
         {subTab === "video" && (
           <div className="space-y-4">
             {materiVideo.length === 0 ? (
@@ -323,6 +325,7 @@ export function LessonModal({
             )}
             <div className="flex justify-end">
               <button
+                type="button"
                 onClick={() => onChangeSubTab("article")}
                 className="btn-primary-tampil text-xs"
               >
@@ -333,7 +336,7 @@ export function LessonModal({
           </div>
         )}
 
-        {/* Sub-view: Artikel dari materi ARTIKEL lesson ini */}
+        {/* Sub-view: Artikel */}
         {subTab === "article" && (
           <div className="space-y-4">
             {materiArtikel.length === 0 ? (
@@ -344,7 +347,7 @@ export function LessonModal({
               materiArtikel.map((materi) => (
                 <div
                   key={materi.id}
-                  className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-sm text-slate-800 leading-relaxed"
+                  className="p-4 sm:p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3 text-sm text-slate-800 leading-relaxed"
                 >
                   <h4 className="font-bold text-base text-slate-900">
                     {materi.judul}
@@ -364,6 +367,7 @@ export function LessonModal({
             )}
             <div className="flex justify-end">
               <button
+                type="button"
                 onClick={() => onChangeSubTab("quiz")}
                 className="btn-primary-tampil text-xs"
               >
@@ -376,7 +380,7 @@ export function LessonModal({
           </div>
         )}
 
-        {/* Sub-view: Kuis dari soal materi KUIS lesson ini, dinilai server */}
+        {/* Sub-view: Kuis */}
         {subTab === "quiz" && (
           <div className="space-y-4">
             {!punyaKuis ? (
@@ -386,10 +390,21 @@ export function LessonModal({
               </p>
             ) : (
               <>
+                {!sudahSelesai &&
+                  hasilKuis === null &&
+                  typeof lesson.quizScore === "number" && (
+                    <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                      Skor percobaan kuis terakhir Anda adalah{" "}
+                      <strong>{lesson.quizScore}%</strong> (syarat lulus minimal{" "}
+                      <strong>60%</strong>). Silakan jawab ulang seluruh soal
+                      di bawah ini.
+                    </div>
+                  )}
+
                 {soalKuis.map((soal, soalIdx) => (
                   <div
                     key={soal.id}
-                    className="p-5 rounded-2xl bg-white border border-slate-200 space-y-4"
+                    className="p-4 sm:p-5 rounded-2xl bg-white border border-slate-200 space-y-4"
                   >
                     <h4 className="font-bold text-sm text-slate-900">
                       Pertanyaan {soalIdx + 1} dari {soalKuis.length}:{" "}
@@ -423,6 +438,7 @@ export function LessonModal({
 
                 {hasilKuis === null ? (
                   <button
+                    type="button"
                     onClick={handleKirimKuis}
                     disabled={!semuaTerjawab || mengirim}
                     className="btn-primary-tampil w-full text-xs sm:text-sm"
@@ -434,7 +450,7 @@ export function LessonModal({
                         : `Jawab semua soal (${Object.keys(jawaban).length}/${soalKuis.length} terjawab)`}
                   </button>
                 ) : hasilKuis.lulus ? (
-                  <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-emerald-800 flex items-center justify-between gap-3">
+                  <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-emerald-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <span className="font-semibold flex items-center gap-2">
                       <CheckCircle2 className="w-4 h-4 shrink-0" />
                       Lulus! Skor kuis Anda {hasilKuis.scoreKuis}%
@@ -443,14 +459,15 @@ export function LessonModal({
                       .
                     </span>
                     <button
+                      type="button"
                       onClick={onClose}
-                      className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold text-xs shrink-0"
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold text-xs shrink-0 self-end sm:self-auto"
                     >
                       Selesai
                     </button>
                   </div>
                 ) : (
-                  <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs sm:text-sm text-rose-800 flex items-center justify-between gap-3">
+                  <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-xs sm:text-sm text-rose-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <span className="font-semibold flex items-center gap-2">
                       <XCircle className="w-4 h-4 shrink-0" />
                       Belum lulus. Skor kuis Anda {hasilKuis.scoreKuis}%
@@ -459,8 +476,9 @@ export function LessonModal({
                       . Syarat lulus minimal 60%.
                     </span>
                     <button
+                      type="button"
                       onClick={handleCobaLagi}
-                      className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold text-xs shrink-0 flex items-center gap-1.5"
+                      className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-bold text-xs shrink-0 self-end sm:self-auto flex items-center gap-1.5"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       Coba Lagi
@@ -472,7 +490,7 @@ export function LessonModal({
           </div>
         )}
 
-        {/* Tandai lesson selesai & klaim XP (sekali saja per lesson) */}
+        {/* Tandai lesson selesai & klaim XP */}
         <div className="border-t border-slate-200 pt-4 space-y-3">
           {pesanSelesai && (
             <p className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm text-emerald-800 flex items-center gap-2">
@@ -485,7 +503,7 @@ export function LessonModal({
               {pesanError}
             </p>
           )}
-          <div className="flex items-center justify-end gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-3">
             {punyaKuis && !sudahSelesai && (
               <p className="text-xs text-slate-500">
                 Lesson ditandai selesai setelah kuis lulus (skor ≥60%).

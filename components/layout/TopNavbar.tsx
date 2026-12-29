@@ -13,6 +13,13 @@ export function TopNavbar({ onLoginClick }: TopNavbarProps) {
 
   if (pathname === "/" || pathname === "/login" || pathname === "/register") return null;
 
+  const isStudentRoute =
+    pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/materi") ||
+    pathname.startsWith("/latihan") ||
+    pathname.startsWith("/riwayat") ||
+    pathname.startsWith("/profil");
+
   return (
     <header className="sticky top-0 z-40 bg-slate-900 text-white border-b border-slate-800 shadow-md">
       <div className="max-w-none px-6 h-14 flex items-center justify-between gap-3">
@@ -30,15 +37,17 @@ export function TopNavbar({ onLoginClick }: TopNavbarProps) {
           </div>
         </Link>
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={onLoginClick}
-            className="text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1.5 transition"
-          >
-            <UserCog className="w-3.5 h-3.5 text-cyan-400" />
-            login
-          </button>
-        </div>
+        {!isStudentRoute && (
+          <div className="flex items-center gap-2">
+            <button
+              onClick={onLoginClick}
+              className="text-xs font-medium px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1.5 transition"
+            >
+              <UserCog className="w-3.5 h-3.5 text-cyan-400" />
+              login
+            </button>
+          </div>
+        )}
       </div>
     </header>
   );

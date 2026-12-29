@@ -173,6 +173,28 @@ async function checkQuizPublish(
   return null;
 }
 
+/** Soal terbit materi Kuis yang sudah terbit tidak boleh turun di bawah 3. */
+async function checkQuizQuestionChange(
+  questionId: string,
+  next?: QuizQuestionData
+): Promise<string | null> {
+  const existing = await prisma.quizQuestion.findUnique({
+    where: { id: questionId },
+    select: { materialId: true, status: true, material: { select: { status: true, judul: true } } },
+  });
+  if (!existing || existing.material.status !== "PUBLISHED") return null;
+  const tetapTerbit =
+    next && next.materialId === existing.materialId && next.status === "PUBLISHED";
+  if (existing.status !== "PUBLISHED" || tetapTerbit) return null;
+  const jumlah = await prisma.quizQuestion.count({
+    where: { materialId: existing.materialId, status: "PUBLISHED" },
+  });
+  if (jumlah - 1 < 3) {
+    return `Soal ini tidak bisa diturunkan/dipindah/dihapus karena materi kuis "${existing.material.judul}" yang terbit wajib punya minimal 3 soal Published (sekarang ${jumlah}). Turunkan dulu status materinya atau tambahkan soal pengganti.`;
+  }
+  return null;
+}
+
 function serialize(resource: AdminResource, row: Record<string, unknown>) {
   if (resource === "case-studies") {
     return { ...row, keyPoints: normalizeKeyPoints(row.keyPoints) };
@@ -306,6 +328,10 @@ export async function updateResource(
     if (dupError) return jsonError(dupError, 409);
     const quizError = await checkQuizPublish(resource, data, id);
     if (quizError) return jsonError(quizError, 400);
+    if (resource === "quiz-questions") {
+      const soalError = await checkQuizQuestionChange(id, data as QuizQuestionData);
+      if (soalError) return jsonError(soalError, 400);
+    }
 
     let updated: Record<string, unknown>;
     switch (resource) {
@@ -348,6 +374,10 @@ export async function updateResource(
 
 export async function deleteResource(resource: AdminResource, id: string) {
   try {
+    if (resource === "quiz-questions") {
+      const soalError = await checkQuizQuestionChange(id);
+      if (soalError) return jsonError(soalError, 400);
+    }
     switch (resource) {
       case "units":
         await prisma.unit.delete({ where: { id } });

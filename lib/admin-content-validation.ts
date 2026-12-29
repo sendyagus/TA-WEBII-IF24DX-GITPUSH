@@ -26,18 +26,30 @@ export type MaterialType = (typeof MATERIAL_TYPES)[number];
 
 export class ValidationError extends Error {}
 
-function reqString(body: Record<string, unknown>, field: string, label: string): string {
+function reqString(
+  body: Record<string, unknown>,
+  field: string,
+  label: string,
+  maxLength?: number
+): string {
   const value = body[field];
   if (typeof value !== "string" || value.trim() === "") {
     throw new ValidationError(`Field "${label}" wajib diisi.`);
   }
-  return value.trim();
+  const trimmed = value.trim();
+  if (maxLength !== undefined && trimmed.length > maxLength) {
+    throw new ValidationError(
+      `Field "${label}" maksimal ${maxLength} karakter.`
+    );
+  }
+  return trimmed;
 }
 
 function optString(
   body: Record<string, unknown>,
   field: string,
-  label: string
+  label: string,
+  maxLength?: number
 ): string | null {
   const value = body[field];
   if (value === undefined || value === null) return null;
@@ -45,6 +57,11 @@ function optString(
     throw new ValidationError(`Field "${label}" harus berupa teks.`);
   }
   const trimmed = value.trim();
+  if (maxLength !== undefined && trimmed.length > maxLength) {
+    throw new ValidationError(
+      `Field "${label}" maksimal ${maxLength} karakter.`
+    );
+  }
   return trimmed === "" ? null : trimmed;
 }
 
@@ -195,8 +212,8 @@ export function parsePayload(resource: AdminContentResource, body: Record<string
   switch (resource) {
     case "units":
       return {
-        nama: reqString(body, "nama", "Nama unit"),
-        konteks: reqString(body, "konteks", "Konteks"),
+        nama: reqString(body, "nama", "Nama unit", 120),
+        konteks: reqString(body, "konteks", "Konteks", 120),
         urutan: reqInt(body, "urutan", "Urutan", 1, 100),
         status: reqEnum(body, "status", "Status", CONTENT_STATUSES),
       } satisfies UnitData;

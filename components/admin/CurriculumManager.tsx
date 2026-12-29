@@ -159,6 +159,8 @@ export function CurriculumManager({
   );
   const [quizForm, setQuizForm] = useState<QuizForm>(() => emptyQuizForm());
   const [openQuizForm, setOpenQuizForm] = useState(false);
+  const [cari, setCari] = useState("");
+  const [filterStatus, setFilterStatus] = useState("SEMUA");
 
   const unitName = (id: string) =>
     units.find((u) => u.id === id)?.nama ?? "(unit tidak ditemukan)";
@@ -166,6 +168,25 @@ export function CurriculumManager({
     lessons.find((l) => l.id === id)?.judul ?? "(lesson tidak ditemukan)";
 
   const quizMaterials = materials.filter((m) => m.tipe === "KUIS");
+
+  const kata = cari.trim().toLowerCase();
+  const cocok = (teks: string, status?: string) =>
+    (kata === "" || teks.toLowerCase().includes(kata)) &&
+    (filterStatus === "SEMUA" || status === filterStatus);
+  const filteredUnits = units.filter((u) => cocok(`${u.nama} ${u.konteks}`, u.status));
+  const filteredLessons = lessons.filter((l) =>
+    cocok(`${l.judul} ${unitName(l.unitId)}`, l.status)
+  );
+  const filteredMaterials = materials.filter((m) =>
+    cocok(`${m.judul} ${lessonTitle(m.lessonId)} ${m.tipe}`, m.status)
+  );
+  const filteredQuiz = quizQuestions.filter((q) =>
+    cocok(
+      `${q.pertanyaan} ${materials.find((m) => m.id === q.materialId)?.judul ?? ""}`,
+      q.status
+    )
+  );
+  const sedangFilter = kata !== "" || filterStatus !== "SEMUA";
 
   async function submitQuiz(e: React.FormEvent) {
     e.preventDefault();
@@ -237,6 +258,32 @@ export function CurriculumManager({
 
   return (
     <>
+        <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+          <label className="min-w-56 flex-1 space-y-1.5">
+            <span className="text-xs font-semibold text-slate-800">Cari kurikulum</span>
+            <input
+              value={cari}
+              onChange={(e) => setCari(e.target.value)}
+              placeholder="Nama unit, judul lesson/materi, atau pertanyaan soal..."
+              className={inputClass}
+            />
+          </label>
+          <label className="space-y-1.5">
+            <span className="text-xs font-semibold text-slate-800">Filter status</span>
+            <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className={inputClass}>
+              <option value="SEMUA">Semua status</option>
+              <option value="DRAFT">Draft</option>
+              <option value="PUBLISHED">Published (terbit)</option>
+              <option value="UNPUBLISHED">Unpublished (diturunkan)</option>
+            </select>
+          </label>
+          {sedangFilter && (
+            <button type="button" onClick={() => { setCari(""); setFilterStatus("SEMUA"); }} className="rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50">
+              Hapus filter
+            </button>
+          )}
+        </div>
+
         {/* ============================ UNIT ============================ */}
         <div className="p-6 rounded-2xl bg-white border border-slate-200 space-y-4">
           <SectionHeader label="Unit" title="Manajemen Unit Kurikulum" onAdd={() => {
@@ -280,7 +327,7 @@ export function CurriculumManager({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700 [&>tr]:transition [&>tr:hover]:bg-indigo-50/50">
-                {units.map((unit) => (
+                {filteredUnits.map((unit) => (
                   <tr key={unit.id}>
                     <td className="py-2.5 px-3 font-mono font-bold text-indigo-600">{unit.urutan}</td>
                     <td className="py-2.5 px-3 font-semibold">{unit.nama}</td>
@@ -295,8 +342,8 @@ export function CurriculumManager({
                     </td>
                   </tr>
                 ))}
-                {!isLoading && units.length === 0 && (
-                  <tr><td colSpan={6} className="py-4 px-3 text-slate-500">Belum ada unit. Klik &quot;Tambah Unit&quot; untuk membuat yang pertama.</td></tr>
+                {!isLoading && filteredUnits.length === 0 && (
+                  <tr><td colSpan={6} className="py-4 px-3 text-slate-500">{sedangFilter ? "Tidak ada unit yang cocok dengan pencarian/filter." : <>Belum ada unit. Klik &quot;Tambah Unit&quot; untuk membuat yang pertama.</>}</td></tr>
                 )}
               </tbody>
             </table>
@@ -373,7 +420,7 @@ export function CurriculumManager({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700 [&>tr]:transition [&>tr:hover]:bg-indigo-50/50">
-                {lessons.map((lesson) => (
+                {filteredLessons.map((lesson) => (
                   <tr key={lesson.id}>
                     <td className="py-2.5 px-3 font-semibold">{lesson.judul}</td>
                     <td className="py-2.5 px-3">{unitName(lesson.unitId)}</td>
@@ -388,8 +435,8 @@ export function CurriculumManager({
                     </td>
                   </tr>
                 ))}
-                {!isLoading && lessons.length === 0 && (
-                  <tr><td colSpan={6} className="py-4 px-3 text-slate-500">Belum ada lesson.</td></tr>
+                {!isLoading && filteredLessons.length === 0 && (
+                  <tr><td colSpan={6} className="py-4 px-3 text-slate-500">{sedangFilter ? "Tidak ada lesson yang cocok dengan pencarian/filter." : "Belum ada lesson. Klik \"Tambah Lesson\" untuk membuat yang pertama."}</td></tr>
                 )}
               </tbody>
             </table>
@@ -549,7 +596,7 @@ export function CurriculumManager({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700 [&>tr]:transition [&>tr:hover]:bg-indigo-50/50">
-                {materials.map((material) => (
+                {filteredMaterials.map((material) => (
                   <tr key={material.id}>
                     <td className="py-2.5 px-3 font-semibold">{material.judul}</td>
                     <td className="py-2.5 px-3">{lessonTitle(material.lessonId)}</td>
@@ -606,10 +653,10 @@ export function CurriculumManager({
                     </td>
                   </tr>
                 ))}
-                {!isLoading && materials.length === 0 && (
+                {!isLoading && filteredMaterials.length === 0 && (
                   <tr>
                     <td colSpan={7} className="py-4 px-3 text-slate-500">
-                      Belum ada materi.
+                      {sedangFilter ? "Tidak ada materi yang cocok dengan pencarian/filter." : "Belum ada materi. Klik \"Tambah Materi\" untuk membuat yang pertama."}
                     </td>
                   </tr>
                 )}
@@ -790,7 +837,7 @@ export function CurriculumManager({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700 [&>tr]:transition [&>tr:hover]:bg-indigo-50/50">
-                {quizQuestions.map((soal) => (
+                {filteredQuiz.map((soal) => (
                   <tr key={soal.id}>
                     <td className="py-2.5 px-3 font-semibold">{soal.pertanyaan}</td>
                     <td className="py-2.5 px-3">
@@ -835,11 +882,10 @@ export function CurriculumManager({
                     </td>
                   </tr>
                 ))}
-                {!isLoading && quizQuestions.length === 0 && (
+                {!isLoading && filteredQuiz.length === 0 && (
                   <tr>
                     <td colSpan={5} className="py-4 px-3 text-slate-500">
-                      Belum ada soal kuis. Klik &quot;Tambah Soal kuis&quot; untuk
-                      membuat yang pertama.
+                      {sedangFilter ? "Tidak ada soal kuis yang cocok dengan pencarian/filter." : <>Belum ada soal kuis. Klik &quot;Tambah Soal kuis&quot; untuk membuat yang pertama.</>}
                     </td>
                   </tr>
                 )}

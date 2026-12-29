@@ -311,11 +311,12 @@ export function CurriculumManager({
               onSubmit={submitUnit}
               className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4"
             >
+              {unitForm.id !== null && (<p className="sm:col-span-2 rounded-xl border border-purple-200 bg-purple-50 px-3 py-2 text-xs font-semibold text-purple-900">Sedang mengubah: {unitForm.nama}. Simpan untuk menerapkan, Batal untuk membuang perubahan.</p>)}
               <Field label="Nama unit *">
-                <input required value={unitForm.nama} onChange={(e) => setUnitForm({ ...unitForm, nama: e.target.value })} placeholder="mis. Komunikasi Sehari-hari" className={inputClass} />
+                <input required maxLength={120} value={unitForm.nama} onChange={(e) => setUnitForm({ ...unitForm, nama: e.target.value })} placeholder="mis. Komunikasi Sehari-hari" className={inputClass} />
               </Field>
               <Field label="Konteks *" hint="Kelompok komunikasi unit ini, mis. Daily, Peer, atau Public Speaking.">
-                <input required value={unitForm.konteks} onChange={(e) => setUnitForm({ ...unitForm, konteks: e.target.value })} placeholder="Daily Communication / Peer Communication / Public Speaking" className={inputClass} />
+                <input required maxLength={120} value={unitForm.konteks} onChange={(e) => setUnitForm({ ...unitForm, konteks: e.target.value })} placeholder="Daily Communication / Peer Communication / Public Speaking" className={inputClass} />
               </Field>
               <Field label="Urutan *" hint="Nomor urut tampil ke mahasiswa. Harus unik, tidak boleh sama dengan unit lain.">
                 <input required type="number" min={1} max={100} step={1} value={unitForm.urutan} onChange={(e) => setUnitForm({ ...unitForm, urutan: e.target.value })} className={inputClass} />
@@ -389,6 +390,7 @@ export function CurriculumManager({
               onSubmit={submitLesson}
               className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4"
             >
+              {lessonForm.id !== null && (<p className="sm:col-span-2 rounded-xl border border-purple-200 bg-purple-50 px-3 py-2 text-xs font-semibold text-purple-900">Sedang mengubah: {lessonForm.judul}. Simpan untuk menerapkan, Batal untuk membuang perubahan.</p>)}
               <Field label="Unit *">
                 <select required value={lessonForm.unitId} onChange={(e) => {
                   const unitId = e.target.value;
@@ -406,7 +408,7 @@ export function CurriculumManager({
                 </select>
               </Field>
               <Field label="Judul lesson *">
-                <input required value={lessonForm.judul} onChange={(e) => setLessonForm({ ...lessonForm, judul: e.target.value })} placeholder="mis. Mengurangi Kata Pengisi" className={inputClass} />
+                <input required maxLength={120} value={lessonForm.judul} onChange={(e) => setLessonForm({ ...lessonForm, judul: e.target.value })} placeholder="mis. Mengurangi Kata Pengisi" className={inputClass} />
               </Field>
               <Field label="Urutan di dalam unit *" hint="Urutan lesson di dalam unitnya. Harus unik di unit yang sama, lesson terkunci sampai lesson sebelumnya selesai.">
                 <input required type="number" min={1} max={100} step={1} value={lessonForm.urutan} onChange={(e) => setLessonForm({ ...lessonForm, urutan: e.target.value })} className={inputClass} />
@@ -482,6 +484,7 @@ export function CurriculumManager({
               onSubmit={submitMaterial}
               className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4"
             >
+              {materialForm.id !== null && (<p className="sm:col-span-2 rounded-xl border border-purple-200 bg-purple-50 px-3 py-2 text-xs font-semibold text-purple-900">Sedang mengubah: {materialForm.judul}. Simpan untuk menerapkan, Batal untuk membuang perubahan.</p>)}
               <Field label="Lesson *">
                 <select
                   required
@@ -504,6 +507,7 @@ export function CurriculumManager({
               <Field label="Judul materi *">
                 <input
                   required
+                  maxLength={120}
                   value={materialForm.judul}
                   onChange={(e) =>
                     setMaterialForm({ ...materialForm, judul: e.target.value })
@@ -544,6 +548,7 @@ export function CurriculumManager({
               </Field>
               <Field label="Deskripsi">
                 <input
+                  maxLength={500}
                   value={materialForm.deskripsi}
                   onChange={(e) =>
                     setMaterialForm({ ...materialForm, deskripsi: e.target.value })
@@ -554,6 +559,7 @@ export function CurriculumManager({
               </Field>
               <Field label="URL konten (video/tautan)" hint="Wajib diisi untuk materi Video yang diterbitkan (Published).">
                 <input
+                  maxLength={2048}
                   value={materialForm.contentUrl}
                   onChange={(e) =>
                     setMaterialForm({ ...materialForm, contentUrl: e.target.value })
@@ -566,6 +572,7 @@ export function CurriculumManager({
                 <Field label="Isi artikel" hint="Wajib diisi untuk materi Artikel yang diterbitkan (Published). Materi Kuis diisi soal lewat bagian Soal Kuis di bawah.">
                   <textarea
                     rows={5}
+                    maxLength={20000}
                     value={materialForm.isiArtikel}
                     onChange={(e) =>
                       setMaterialForm({
@@ -722,6 +729,7 @@ export function CurriculumManager({
               onSubmit={submitQuiz}
               className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4"
             >
+              {quizForm.id !== null && (<p className="sm:col-span-2 rounded-xl border border-purple-200 bg-purple-50 px-3 py-2 text-xs font-semibold text-purple-900">Sedang mengubah: {quizForm.pertanyaan}. Simpan untuk menerapkan, Batal untuk membuang perubahan.</p>)}
               <Field label="Materi kuis *">
                 <select
                   required
@@ -752,6 +760,7 @@ export function CurriculumManager({
                   <textarea
                     required
                     rows={2}
+                    maxLength={500}
                     value={quizForm.pertanyaan}
                     onChange={(e) =>
                       setQuizForm({ ...quizForm, pertanyaan: e.target.value })
@@ -781,6 +790,7 @@ export function CurriculumManager({
                     </label>
                     <input
                       required
+                      maxLength={200}
                       value={opsi}
                       onChange={(e) => {
                         const next = [...quizForm.opsi];
@@ -831,6 +841,7 @@ export function CurriculumManager({
                 >
                   <textarea
                     rows={2}
+                    maxLength={1000}
                     value={quizForm.penjelasan}
                     onChange={(e) =>
                       setQuizForm({ ...quizForm, penjelasan: e.target.value })

@@ -124,6 +124,19 @@ async function checkDuplicateName(
     });
     if (dup) return "Nama unit tersebut sudah dipakai unit lain. Gunakan nama yang berbeda.";
   }
+  if (resource === "lessons") {
+    const d = data as LessonData;
+    const dup = await prisma.lesson.findFirst({
+      where: {
+        unitId: d.unitId,
+        judul: { equals: d.judul, mode: "insensitive" },
+        ...notSelf,
+      },
+      select: { id: true },
+    });
+    if (dup)
+      return "Judul lesson tersebut sudah dipakai lesson lain di unit yang sama. Gunakan judul yang berbeda.";
+  }
   return null;
 }
 

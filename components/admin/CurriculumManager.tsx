@@ -350,7 +350,7 @@ export function CurriculumManager({
                     <td className="py-2.5 px-3">{unit.lessons?.length ?? lessons.filter((l) => l.unitId === unit.id).length}</td>
                     <td className="py-2.5 px-3"><StatusBadge status={unit.status} /></td>
                     <td className="py-2.5 px-3">
-                      <RowActions busy={busy !== null} onDelete={() => {
+                      <RowActions nama={`unit ${unit.nama}`} busy={busy !== null} onDelete={() => {
                         const jumlahLesson = lessons.filter((l) => l.unitId === unit.id).length;
                         onDelete("units", unit.id, unit.nama, jumlahLesson > 0 ? `Unit ini masih punya ${jumlahLesson} lesson. Hapus atau pindahkan lesson-nya dulu, unit belum bisa dihapus selama lesson-nya masih ada.` : undefined);
                       }} onEdit={() => {
@@ -446,7 +446,7 @@ export function CurriculumManager({
                     <td className="py-2.5 px-3">{aspectLabel(String(lesson.targetAspek))}</td>
                     <td className="py-2.5 px-3"><StatusBadge status={lesson.status} /></td>
                     <td className="py-2.5 px-3">
-                      <RowActions busy={busy !== null} onDelete={() => {
+                      <RowActions nama={`lesson ${lesson.judul}`} busy={busy !== null} onDelete={() => {
                         const materiLesson = materials.filter((m) => m.lessonId === lesson.id);
                         const jumlahSoal = quizQuestions.filter((q) => materiLesson.some((m) => m.id === q.materialId)).length;
                         onDelete("lessons", lesson.id, lesson.judul, materiLesson.length > 0 ? `Lesson ini masih punya ${materiLesson.length} materi${jumlahSoal > 0 ? ` dan ${jumlahSoal} soal kuis` : ""}. Hapus atau pindahkan materinya dulu, lesson belum bisa dihapus selama materinya masih ada.` : undefined);
@@ -648,6 +648,7 @@ export function CurriculumManager({
                     </td>
                     <td className="py-2.5 px-3">
                       <RowActions
+                        nama={`materi ${material.judul}`}
                         busy={busy !== null}
                         onDelete={() => {
                           const jumlahSoal = quizQuestions.filter(
@@ -882,6 +883,7 @@ export function CurriculumManager({
                     <td className="py-2.5 px-3"><StatusBadge status={soal.status} /></td>
                     <td className="py-2.5 px-3">
                       <RowActions
+                        nama={`soal ${soal.pertanyaan}`}
                         busy={busy !== null}
                         onDelete={() =>
                           onDelete(

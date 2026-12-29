@@ -15,6 +15,10 @@ import {
   User as UserIcon,
 } from "lucide-react";
 import type { UserProfileState } from "@/types";
+import {
+  STATUS_PENGGUNA_VALID,
+  TUJUAN_UTAMA_VALID,
+} from "@/lib/registration-validation";
 import { useTampilApp } from "@/components/providers/TampilProvider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -60,16 +64,6 @@ interface ProfileTabProps {
   onShowToast: (msg: string) => void;
 }
 
-const PILIHAN_STATUS = ["Mahasiswa", "Fresh Graduate", "Pekerja Muda"];
-
-const PILIHAN_TUJUAN = [
-  "Presentasi di Kelas & Diskusi",
-  "Public Speaking",
-  "Diskusi Kelompok",
-  "Wawancara Kerja",
-  "Komunikasi Sehari-hari",
-];
-
 export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
   const { refreshStudentData } = useTampilApp();
   const feedbackRef = useRef<HTMLDivElement>(null);
@@ -95,14 +89,17 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
     setTujuanUtama(user.goals.slice(0, 2));
   }, [user.nama, user.status, user.goals]);
 
-  const pilihanStatus =
-    PILIHAN_STATUS.includes(statusPengguna) || !statusPengguna
-      ? PILIHAN_STATUS
-      : [statusPengguna, ...PILIHAN_STATUS];
+  const pilihanStatus: string[] =
+    (STATUS_PENGGUNA_VALID as readonly string[]).includes(statusPengguna) ||
+    !statusPengguna
+      ? [...STATUS_PENGGUNA_VALID]
+      : [statusPengguna, ...STATUS_PENGGUNA_VALID];
 
-  const pilihanTujuan = [
-    ...tujuanUtama.filter((tujuan) => !PILIHAN_TUJUAN.includes(tujuan)),
-    ...PILIHAN_TUJUAN,
+  const pilihanTujuan: string[] = [
+    ...tujuanUtama.filter(
+      (tujuan) => !(TUJUAN_UTAMA_VALID as readonly string[]).includes(tujuan)
+    ),
+    ...TUJUAN_UTAMA_VALID,
   ];
 
   function clearFieldError(key: string) {

@@ -82,6 +82,12 @@ function ringkasConsentPengguna(
   return hasil;
 }
 
+function parseStatusConsent(value: unknown): ConsentStatus | null {
+  if (value === true || value === "GRANTED") return "GRANTED";
+  if (value === false || value === "REVOKED") return "REVOKED";
+  return null;
+}
+
 function responsError(message: string, status: number) {
   return NextResponse.json({ success: false, message, data: null }, { status });
 }
@@ -287,18 +293,98 @@ export async function PATCH(req: NextRequest) {
     dataUpdate.tujuanUtama = tujuanBersih;
   }
 
-  if (Object.keys(dataUpdate).length === 0) {
+  const perubahanConsent: Array<{
+    consentType: ConsentType;
+    status: ConsentStatus;
+  }> = [];
+
+  if (input.consents !== undefined) {
+    if (
+      typeof input.consents !== "object" ||
+      input.consents === null ||
+      Array.isArray(input.consents)
+    ) {
+      return responsError("Field consents harus berupa objek JSON.", 400);
+    }
+    const consentsInput = input.consents as Record<string, unknown>;
+
+    const rawTerms =
+      consentsInput.terms !== undefined
+        ? consentsInput.terms
+        : consentsInput.TERMS_PRIVACY;
+    if (rawTerms !== undefined) {
+      const parsedTerms = parseStatusConsent(rawTerms);
+      if (parsedTerms !== "GRANTED") {
+        return responsError(
+          "Persetujuan Syarat & Kebijakan Privasi (TERMS_PRIVACY) wajib tetap aktif selama akun digunakan.",
+          400
+        );
+      }
+    }
+
+    const rawVoice =
+      consentsInput.voice !== undefined
+        ? consentsInput.voice
+        : consentsInput.VOICE_RECORDING;
+    if (rawVoice !== undefined) {
+      const parsedVoice = parseStatusConsent(rawVoice);
+      if (!parsedVoice) {
+        return responsError(
+          "Nilai persetujuan perekaman suara harus berupa boolean atau GRANTED/REVOKED.",
+          400
+        );
+      }
+      perubahanConsent.push({
+        consentType: "VOICE_RECORDING",
+        status: parsedVoice,
+      });
+    }
+
+    const rawAi =
+      consentsInput.ai !== undefined
+        ? consentsInput.ai
+        : consentsInput.THIRD_PARTY_AI;
+    if (rawAi !== undefined) {
+      const parsedAi = parseStatusConsent(rawAi);
+      if (!parsedAi) {
+        return responsError(
+          "Nilai persetujuan AI pihak ketiga harus berupa boolean atau GRANTED/REVOKED.",
+          400
+        );
+      }
+      perubahanConsent.push({
+        consentType: "THIRD_PARTY_AI",
+        status: parsedAi,
+      });
+    }
+  }
+
+  if (Object.keys(dataUpdate).length === 0 && perubahanConsent.length === 0) {
     return responsError(
-      "Tidak ada perubahan profil yang dikirim untuk diperbarui.",
+      "Tidak ada perubahan profil atau persetujuan yang dikirim untuk diperbarui.",
       400
     );
   }
 
   try {
-    const record = await prisma.user.update({
-      where: { id: user.id },
-      data: dataUpdate,
-      select: {
+    const record = await prisma.$transaction(async (tx) => {
+      if (perubahanConsent.length > 0) {
+        const waktuSekarang = new Date();
+        for (const item of perubahanConsent) {
+          await tx.consent.create({
+            data: {
+              userId: user.id,
+              consentType: item.consentType,
+              docVersion: CONSENT_DOC_VERSION,
+              status: item.status,
+              grantedAt: waktuSekarang,
+              revokedAt: item.status === "REVOKED" ? waktuSekarang : null,
+            },
+          });
+        }
+      }
+
+      const selectProfil = {
         id: true,
         nama: true,
         email: true,
@@ -309,7 +395,7 @@ export async function PATCH(req: NextRequest) {
         tujuanUtama: true,
         createdAt: true,
         confidenceLogs: {
-          orderBy: { tanggal: "asc" },
+          orderBy: { tanggal: "asc" as const },
           select: {
             id: true,
             nilai: true,
@@ -318,7 +404,7 @@ export async function PATCH(req: NextRequest) {
           },
         },
         consents: {
-          orderBy: [{ grantedAt: "asc" }, { id: "asc" }],
+          orderBy: [{ grantedAt: "asc" as const }, { id: "asc" as const }],
           select: {
             id: true,
             consentType: true,
@@ -328,7 +414,20 @@ export async function PATCH(req: NextRequest) {
             revokedAt: true,
           },
         },
-      },
+      };
+
+      if (Object.keys(dataUpdate).length > 0) {
+        return tx.user.update({
+          where: { id: user.id },
+          data: dataUpdate,
+          select: selectProfil,
+        });
+      }
+
+      return tx.user.findUniqueOrThrow({
+        where: { id: user.id },
+        select: selectProfil,
+      });
     });
 
     const consentDetails = ringkasConsentPengguna(record.consents);

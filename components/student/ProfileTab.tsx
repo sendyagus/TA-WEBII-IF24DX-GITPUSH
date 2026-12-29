@@ -425,7 +425,7 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
         </CardHeader>
 
         <CardContent className="px-6 sm:px-8">
-          <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid grid-cols-1 gap-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             <div>
               <p className="text-xs font-medium text-slate-500">Nama Lengkap</p>
               <p className="mt-0.5 truncate text-sm font-bold text-[#0F172A]">
@@ -688,7 +688,7 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
                   type="submit"
                   disabled={menyimpan}
                   aria-busy={menyimpan}
-                  className="h-11 rounded-2xl bg-gradient-to-r from-[#4F46E5] to-[#8B5CF6] px-6 text-sm font-bold text-white shadow-[0_8px_20px_rgba(79,70,229,0.24)] transition hover:brightness-105 focus-visible:ring-4 focus-visible:ring-[#4F46E5]/30 disabled:opacity-60"
+                  className="h-11 w-full rounded-2xl bg-gradient-to-r from-[#4F46E5] to-[#8B5CF6] px-6 text-sm font-bold text-white shadow-[0_8px_20px_rgba(79,70,229,0.24)] transition hover:brightness-105 focus-visible:ring-4 focus-visible:ring-[#4F46E5]/30 disabled:opacity-60 sm:w-auto"
                 >
                   {menyimpan ? (
                     <LoaderCircle
@@ -867,7 +867,7 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
                     </p>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-3">
+                  <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 sm:justify-end">
                     <Badge
                       className={
                         item.granted
@@ -914,7 +914,7 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
               onClick={handleSimpanConsent}
               disabled={!adaPerubahanConsent || menyimpanConsent}
               aria-busy={menyimpanConsent}
-              className="h-11 rounded-2xl bg-gradient-to-r from-[#4F46E5] to-[#8B5CF6] px-6 text-sm font-bold text-white shadow-[0_8px_20px_rgba(79,70,229,0.24)] transition hover:brightness-105 focus-visible:ring-4 focus-visible:ring-[#4F46E5]/30 disabled:opacity-55"
+              className="h-11 w-full rounded-2xl bg-gradient-to-r from-[#4F46E5] to-[#8B5CF6] px-6 text-sm font-bold text-white shadow-[0_8px_20px_rgba(79,70,229,0.24)] transition hover:brightness-105 focus-visible:ring-4 focus-visible:ring-[#4F46E5]/30 disabled:opacity-55 sm:w-auto"
             >
               {menyimpanConsent ? (
                 <LoaderCircle
@@ -977,12 +977,12 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <Button
               type="button"
               variant="outline"
               onClick={handleUnduhData}
-              className="h-11 rounded-2xl border-indigo-200 bg-white px-5 text-xs font-bold text-[#4F46E5] hover:border-[#4F46E5] hover:bg-indigo-50 sm:text-sm"
+              className="h-11 w-full rounded-2xl border-indigo-200 bg-white px-5 text-xs font-bold text-[#4F46E5] hover:border-[#4F46E5] hover:bg-indigo-50 sm:w-auto sm:text-sm"
             >
               <Download className="size-4" aria-hidden="true" />
               Unduh Data Saya (PRV-3)
@@ -997,7 +997,7 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
                   <Button
                     type="button"
                     variant="destructive"
-                    className="h-11 rounded-2xl border border-rose-200 bg-rose-50 px-5 text-xs font-bold text-rose-700 hover:bg-rose-100 sm:text-sm"
+                    className="h-11 w-full rounded-2xl border border-rose-200 bg-rose-50 px-5 text-xs font-bold text-rose-700 hover:bg-rose-100 sm:w-auto sm:text-sm"
                   />
                 }
               >

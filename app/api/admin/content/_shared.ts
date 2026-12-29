@@ -195,6 +195,21 @@ async function checkQuizQuestionChange(
   return null;
 }
 
+/** Materi yang sudah punya soal tidak boleh diganti tipenya dari Kuis. */
+async function checkMaterialTypeChange(
+  id: string,
+  data: MaterialData
+): Promise<string | null> {
+  if (data.tipe === "KUIS") return null;
+  const jumlahSoal = await prisma.quizQuestion.count({
+    where: { materialId: id },
+  });
+  if (jumlahSoal > 0) {
+    return `Tipe materi ini tidak bisa diganti karena sudah punya ${jumlahSoal} soal kuis. Hapus dulu soalnya, atau buat materi baru dengan tipe yang diinginkan.`;
+  }
+  return null;
+}
+
 function serialize(resource: AdminResource, row: Record<string, unknown>) {
   if (resource === "case-studies") {
     return { ...row, keyPoints: normalizeKeyPoints(row.keyPoints) };
@@ -328,6 +343,10 @@ export async function updateResource(
     if (dupError) return jsonError(dupError, 409);
     const quizError = await checkQuizPublish(resource, data, id);
     if (quizError) return jsonError(quizError, 400);
+    if (resource === "materials") {
+      const tipeError = await checkMaterialTypeChange(id, data as MaterialData);
+      if (tipeError) return jsonError(tipeError, 400);
+    }
     if (resource === "quiz-questions") {
       const soalError = await checkQuizQuestionChange(id, data as QuizQuestionData);
       if (soalError) return jsonError(soalError, 400);
@@ -374,6 +393,10 @@ export async function updateResource(
 
 export async function deleteResource(resource: AdminResource, id: string) {
   try {
+    if (resource === "materials") {
+      const tipeError = await checkMaterialTypeChange(id, data as MaterialData);
+      if (tipeError) return jsonError(tipeError, 400);
+    }
     if (resource === "quiz-questions") {
       const soalError = await checkQuizQuestionChange(id);
       if (soalError) return jsonError(soalError, 400);

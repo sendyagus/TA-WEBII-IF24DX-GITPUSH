@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Download,
   LoaderCircle,
+  Lock,
   Save,
   ShieldCheck,
   Trash2,
@@ -78,9 +79,6 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
   const [tujuanUtama, setTujuanUtama] = useState<string[]>(
     user.goals.slice(0, 2)
   );
-  const [tahunLahir, setTahunLahir] = useState<string>(
-    user.birthYear ? String(user.birthYear) : ""
-  );
 
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [menyimpan, setMenyimpan] = useState(false);
@@ -95,8 +93,7 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
     setNama(user.nama);
     setStatusPengguna(user.status);
     setTujuanUtama(user.goals.slice(0, 2));
-    setTahunLahir(user.birthYear ? String(user.birthYear) : "");
-  }, [user.nama, user.status, user.goals, user.birthYear]);
+  }, [user.nama, user.status, user.goals]);
 
   const pilihanStatus =
     PILIHAN_STATUS.includes(statusPengguna) || !statusPengguna
@@ -142,8 +139,6 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
     setPesanError(null);
 
     const errors: Record<string, string> = {};
-    const tahunSekarang = new Date().getFullYear();
-    const tahunLahirAngka = Number(tahunLahir);
 
     if (nama.trim() === "") {
       errors.nama = "Nama tidak boleh kosong.";
@@ -153,16 +148,6 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
 
     if (tujuanUtama.length > 2) {
       errors.tujuanUtama = "Tujuan utama maksimal 2 pilihan.";
-    }
-
-    if (
-      !tahunLahir ||
-      !Number.isInteger(tahunLahirAngka) ||
-      tahunLahirAngka < 1900 ||
-      tahunSekarang - tahunLahirAngka < 18
-    ) {
-      errors.tahunLahir =
-        "Tahun lahir tidak valid. Anda harus berusia minimal 18 tahun.";
     }
 
     setFieldErrors(errors);
@@ -177,13 +162,12 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
     setMenyimpan(true);
     try {
       const res = await fetch("/api/student/profile", {
-        method: "PUT",
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           nama: nama.trim(),
           statusPengguna: statusPengguna || null,
           tujuanUtama,
-          tahunLahir: tahunLahirAngka,
         }),
       });
       const json = (await res.json().catch(() => null)) as {
@@ -321,11 +305,19 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
         </CardHeader>
 
         <CardContent className="px-6 sm:px-8">
-          <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4 sm:grid-cols-2 lg:grid-cols-5">
             <div>
               <p className="text-xs font-medium text-slate-500">Nama Lengkap</p>
               <p className="mt-0.5 truncate text-sm font-bold text-[#0F172A]">
                 {user.nama || "-"}
+              </p>
+            </div>
+            <div>
+              <p className="text-xs font-medium text-slate-500">
+                Email (Read-Only)
+              </p>
+              <p className="mt-0.5 truncate text-sm font-bold text-[#0F172A]">
+                {user.email || "-"}
               </p>
             </div>
             <div>
@@ -475,50 +467,55 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
                   </Select>
                 </Field>
 
-                <Field
-                  data-invalid={Boolean(fieldErrors.tahunLahir) || undefined}
-                >
+                <Field>
+                  <FieldLabel
+                    htmlFor="profil-email"
+                    className="flex items-center gap-1.5 text-sm font-semibold text-slate-800"
+                  >
+                    Email Akun
+                    <Lock className="size-3.5 text-slate-400" aria-hidden="true" />
+                  </FieldLabel>
+                  <Input
+                    id="profil-email"
+                    type="email"
+                    value={user.email || "-"}
+                    readOnly
+                    disabled
+                    aria-describedby="profil-email-hint"
+                    className="h-11 cursor-not-allowed rounded-2xl border-slate-200 bg-slate-50 px-4 text-sm text-slate-600"
+                  />
+                  <FieldDescription
+                    id="profil-email-hint"
+                    className="text-xs text-slate-500"
+                  >
+                    Email akun bersifat tetap (read-only) dan tidak dapat diubah.
+                  </FieldDescription>
+                </Field>
+
+                <Field>
                   <FieldLabel
                     htmlFor="profil-tahun-lahir"
-                    className="text-sm font-semibold text-slate-800"
+                    className="flex items-center gap-1.5 text-sm font-semibold text-slate-800"
                   >
-                    Tahun Lahir (usia minimal 18 tahun)
+                    Tahun Lahir (Age Gate 18+)
+                    <Lock className="size-3.5 text-slate-400" aria-hidden="true" />
                   </FieldLabel>
                   <Input
                     id="profil-tahun-lahir"
-                    type="number"
-                    inputMode="numeric"
-                    value={tahunLahir}
-                    onChange={(event) => {
-                      setTahunLahir(event.target.value);
-                      clearFieldError("tahunLahir");
-                    }}
-                    min={1900}
-                    aria-invalid={Boolean(fieldErrors.tahunLahir)}
-                    aria-describedby={
-                      fieldErrors.tahunLahir
-                        ? "profil-tahun-error"
-                        : "profil-tahun-hint"
-                    }
-                    placeholder="Contoh: 2004"
-                    className="h-11 rounded-2xl border-slate-300 bg-white px-4 text-sm text-slate-900 shadow-xs focus-visible:border-[#4F46E5] focus-visible:ring-4 focus-visible:ring-[#4F46E5]/15 aria-invalid:border-rose-400"
+                    type="text"
+                    value={user.birthYear ? String(user.birthYear) : "-"}
+                    readOnly
+                    disabled
+                    aria-describedby="profil-tahun-hint"
+                    className="h-11 cursor-not-allowed rounded-2xl border-slate-200 bg-slate-50 px-4 text-sm text-slate-600"
                   />
-                  {fieldErrors.tahunLahir ? (
-                    <FieldError
-                      id="profil-tahun-error"
-                      className="text-xs font-medium text-rose-600"
-                    >
-                      {fieldErrors.tahunLahir}
-                    </FieldError>
-                  ) : (
-                    <FieldDescription
-                      id="profil-tahun-hint"
-                      className="text-xs text-slate-500"
-                    >
-                      Sesuai prinsip minimisasi data, hanya tahun lahir yang
-                      disimpan.
-                    </FieldDescription>
-                  )}
+                  <FieldDescription
+                    id="profil-tahun-hint"
+                    className="text-xs text-slate-500"
+                  >
+                    Sesuai prinsip minimisasi data, hanya tahun lahir yang disimpan
+                    dan terkunci setelah verifikasi usia 18+.
+                  </FieldDescription>
                 </Field>
               </div>
 

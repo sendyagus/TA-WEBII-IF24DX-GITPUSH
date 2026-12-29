@@ -109,6 +109,24 @@ async function checkForeignKeys(
   return null;
 }
 
+
+/** Cegah nama/judul dobel (tidak peka huruf besar-kecil) di lingkupnya. */
+async function checkDuplicateName(
+  resource: AdminResource,
+  data: ReturnType<typeof parsePayload>,
+  excludeId?: string
+): Promise<string | null> {
+  const notSelf = excludeId ? { id: { not: excludeId } } : {};
+  if (resource === "units") {
+    const dup = await prisma.unit.findFirst({
+      where: { nama: { equals: (data as UnitData).nama, mode: "insensitive" }, ...notSelf },
+      select: { id: true },
+    });
+    if (dup) return "Nama unit tersebut sudah dipakai unit lain. Gunakan nama yang berbeda.";
+  }
+  return null;
+}
+
 function serialize(resource: AdminResource, row: Record<string, unknown>) {
   if (resource === "case-studies") {
     return { ...row, keyPoints: normalizeKeyPoints(row.keyPoints) };
@@ -179,6 +197,8 @@ export async function createResource(
   try {
     const fkError = await checkForeignKeys(resource, data);
     if (fkError) return jsonError(fkError, 400);
+    const dupError = await checkDuplicateName(resource, data);
+    if (dupError) return jsonError(dupError, 409);
 
     let created: Record<string, unknown>;
     switch (resource) {
@@ -234,6 +254,8 @@ export async function updateResource(
   try {
     const fkError = await checkForeignKeys(resource, data);
     if (fkError) return jsonError(fkError, 400);
+    const dupError = await checkDuplicateName(resource, data, id);
+    if (dupError) return jsonError(dupError, 409);
 
     let updated: Record<string, unknown>;
     switch (resource) {

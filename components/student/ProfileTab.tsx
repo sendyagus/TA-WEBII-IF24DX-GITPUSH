@@ -383,15 +383,15 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
     <div className="space-y-6">
       {/* Header Profil & Ringkasan Identitas */}
       <Card className="rounded-[20px] border border-slate-200/90 bg-white py-6 shadow-[0_8px_24px_rgba(79,70,229,0.12)] ring-0">
-        <CardHeader className="px-6 sm:px-8">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-4">
-              <div className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#4F46E5] via-[#8B5CF6] to-[#06B6D4] text-xl font-extrabold text-white shadow-[0_8px_20px_rgba(79,70,229,0.25)]">
+        <CardHeader className="px-5 sm:px-8">
+          <div className="flex flex-col gap-3.5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex min-w-0 items-start gap-3.5 sm:items-center sm:gap-4">
+              <div className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#4F46E5] via-[#8B5CF6] to-[#06B6D4] text-lg font-extrabold text-white shadow-[0_8px_20px_rgba(79,70,229,0.25)] sm:size-14 sm:text-xl">
                 {initialName}
               </div>
-              <div>
+              <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <CardTitle className="text-xl font-extrabold tracking-tight text-[#0F172A] sm:text-2xl">
+                  <CardTitle className="text-lg font-extrabold tracking-tight text-[#0F172A] sm:text-2xl">
                     {user.nama || "Pengguna TAMPIL"}
                   </CardTitle>
                   <Badge
@@ -402,13 +402,26 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
                   </Badge>
                 </div>
                 <CardDescription className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
-                  Manajemen profil, minimisasi data (hanya tahun lahir), 3
-                  persetujuan terpisah, dan hak atas data pribadi.
+                  Manajemen profil, data akun, 3 persetujuan terpisah, dan hak
+                  atas data pribadi.
                 </CardDescription>
+                <div className="mt-2.5 flex flex-wrap items-center gap-2 lg:hidden">
+                  <Badge className="h-7 bg-emerald-50 px-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50">
+                    <ShieldCheck className="size-3.5" aria-hidden="true" />
+                    Terverifikasi 18+
+                  </Badge>
+                  <Badge
+                    variant="outline"
+                    className="h-7 border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-[#0F172A]"
+                  >
+                    <Award className="size-3.5 text-[#4F46E5]" aria-hidden="true" />
+                    {user.xp} XP • Streak {user.streak} hari
+                  </Badge>
+                </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="hidden shrink-0 flex-wrap items-center gap-2 lg:flex">
               <Badge className="h-7 bg-emerald-50 px-3 text-xs font-semibold text-emerald-700 hover:bg-emerald-50">
                 <ShieldCheck className="size-3.5" aria-hidden="true" />
                 Terverifikasi 18+
@@ -424,28 +437,36 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
           </div>
         </CardHeader>
 
-        <CardContent className="px-6 sm:px-8">
-          <div className="grid grid-cols-1 gap-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <CardContent className="px-5 sm:px-8">
+          <div className="grid grid-cols-1 gap-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/70 p-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <div>
               <p className="text-xs font-medium text-slate-500">Nama Lengkap</p>
-              <p className="mt-0.5 truncate text-sm font-bold text-[#0F172A]">
+              <p className="mt-0.5 break-words text-sm font-bold text-[#0F172A]">
                 {user.nama || "-"}
               </p>
             </div>
             <div>
-              <p className="text-xs font-medium text-slate-500">
-                Email (Read-Only)
+              <p className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
+                Email Akun
+                <span className="inline-flex items-center gap-0.5 rounded-full bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                  <Lock className="size-2.5" aria-hidden="true" />
+                  Terkunci
+                </span>
               </p>
-              <p className="mt-0.5 truncate text-sm font-bold text-[#0F172A]">
+              <p
+                title={user.email || undefined}
+                className="mt-0.5 break-all text-sm font-bold text-[#0F172A]"
+              >
                 {user.email || "-"}
               </p>
             </div>
             <div>
-              <p className="text-xs font-medium text-slate-500">
-                Tahun Lahir (Minimisasi Data)
-              </p>
+              <p className="text-xs font-medium text-slate-500">Tahun Lahir</p>
               <p className="mt-0.5 text-sm font-bold text-[#0F172A]">
-                {user.birthYear || "-"} (Age Gate 18+)
+                {user.birthYear || "-"}
+              </p>
+              <p className="mt-0.5 text-[11px] font-medium text-slate-500">
+                Terkunci • verifikasi 18+
               </p>
             </div>
             <div>
@@ -454,11 +475,14 @@ export function ProfileTab({ user, onShowToast }: ProfileTabProps) {
                 {user.status || "-"}
               </p>
             </div>
-            <div>
+            <div className="sm:col-span-2 lg:col-span-2 xl:col-span-2">
               <p className="text-xs font-medium text-slate-500">
                 Tujuan Utama Belajar
               </p>
-              <p className="mt-0.5 truncate text-sm font-bold text-[#0F172A]">
+              <p
+                title={user.goals.join(", ") || undefined}
+                className="mt-0.5 break-words text-sm font-bold leading-snug text-[#0F172A]"
+              >
                 {user.goals.join(", ") || "-"}
               </p>
             </div>

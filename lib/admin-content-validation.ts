@@ -228,11 +228,11 @@ export function parsePayload(resource: AdminContentResource, body: Record<string
     case "materials": {
       const materi = {
         lessonId: reqString(body, "lessonId", "Lesson"),
-        judul: reqString(body, "judul", "Judul materi"),
+        judul: reqString(body, "judul", "Judul materi", 120),
         tipe: reqEnum(body, "tipe", "Tipe materi", MATERIAL_TYPES),
-        deskripsi: optString(body, "deskripsi", "Deskripsi"),
-        contentUrl: optString(body, "contentUrl", "URL konten"),
-        isiArtikel: optString(body, "isiArtikel", "Isi artikel"),
+        deskripsi: optString(body, "deskripsi", "Deskripsi", 500),
+        contentUrl: optString(body, "contentUrl", "URL konten", 2048),
+        isiArtikel: optString(body, "isiArtikel", "Isi artikel", 20000),
         xpReward: reqInt(body, "xpReward", "XP reward", 0, 500),
         isRequired: reqBoolean(body, "isRequired", "Wajib dikerjakan"),
         status: reqEnum(body, "status", "Status", CONTENT_STATUSES),

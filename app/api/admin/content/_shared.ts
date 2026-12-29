@@ -153,6 +153,26 @@ async function checkDuplicateName(
   return null;
 }
 
+/** Materi Kuis terbit wajib punya minimal 3 soal terbit (kuis 3-5 soal). */
+async function checkQuizPublish(
+  resource: AdminResource,
+  data: ReturnType<typeof parsePayload>,
+  id?: string
+): Promise<string | null> {
+  if (resource !== "materials") return null;
+  const d = data as MaterialData;
+  if (d.tipe !== "KUIS" || d.status !== "PUBLISHED") return null;
+  const jumlah = id
+    ? await prisma.quizQuestion.count({
+        where: { materialId: id, status: "PUBLISHED" },
+      })
+    : 0;
+  if (jumlah < 3) {
+    return `Materi Kuis yang diterbitkan wajib punya minimal 3 soal berstatus Published (sekarang ${jumlah}). Simpan sebagai Draft, tambahkan soalnya, lalu terbitkan.`;
+  }
+  return null;
+}
+
 function serialize(resource: AdminResource, row: Record<string, unknown>) {
   if (resource === "case-studies") {
     return { ...row, keyPoints: normalizeKeyPoints(row.keyPoints) };
@@ -225,6 +245,8 @@ export async function createResource(
     if (fkError) return jsonError(fkError, 400);
     const dupError = await checkDuplicateName(resource, data);
     if (dupError) return jsonError(dupError, 409);
+    const quizError = await checkQuizPublish(resource, data);
+    if (quizError) return jsonError(quizError, 400);
 
     let created: Record<string, unknown>;
     switch (resource) {
@@ -282,6 +304,8 @@ export async function updateResource(
     if (fkError) return jsonError(fkError, 400);
     const dupError = await checkDuplicateName(resource, data, id);
     if (dupError) return jsonError(dupError, 409);
+    const quizError = await checkQuizPublish(resource, data, id);
+    if (quizError) return jsonError(quizError, 400);
 
     let updated: Record<string, unknown>;
     switch (resource) {

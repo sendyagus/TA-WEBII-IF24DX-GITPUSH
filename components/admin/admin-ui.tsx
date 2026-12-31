@@ -134,15 +134,19 @@ export function RowActions({
   busy,
   onEdit,
   onDelete,
+  nama,
 }: {
   busy: boolean;
   onEdit: () => void;
   onDelete: () => void;
+  nama?: string;
 }) {
   return (
     <div className="flex gap-1.5">
       <button
         type="button"
+        aria-label={nama ? `Ubah ${nama}` : "Ubah"}
+        title={nama ? `Ubah ${nama}` : undefined}
         onClick={onEdit}
         className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-bold text-indigo-700 transition hover:bg-indigo-100"
       >
@@ -150,6 +154,8 @@ export function RowActions({
       </button>
       <button
         type="button"
+        aria-label={nama ? `Hapus ${nama}` : "Hapus"}
+        title={nama ? `Hapus ${nama}` : undefined}
         disabled={busy}
         onClick={onDelete}
         className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 font-bold text-red-700 transition hover:bg-red-100 disabled:opacity-60"

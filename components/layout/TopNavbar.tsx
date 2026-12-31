@@ -13,6 +13,16 @@ export function TopNavbar({ onLoginClick }: TopNavbarProps) {
 
   if (pathname === "/" || pathname === "/login" || pathname === "/register") return null;
 
+  const isStudentRoute =
+    pathname.startsWith("/dashboard") ||
+    pathname.startsWith("/materi") ||
+    pathname.startsWith("/latihan") ||
+    pathname.startsWith("/riwayat") ||
+    pathname.startsWith("/profil");
+
+  // Area mahasiswa memakai sidebar gelap penuh & header atas terang dari StudentShell.
+  if (isStudentRoute) return null;
+
   return (
     <header className="sticky top-0 z-40 bg-slate-900 text-white border-b border-slate-800 shadow-md">
       <div className="max-w-none px-6 h-14 flex items-center justify-between gap-3">

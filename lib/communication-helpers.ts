@@ -1,6 +1,9 @@
 import type {
+  ConsentDetailState,
+  ConsentTypeKey,
   Lesson,
   PublicUser,
+  SelfConfidenceEntry,
   Unit,
   UserProfileState,
 } from "@/types";
@@ -58,27 +61,88 @@ export function mapStudentDataToUserProfile(
   const aiMax = latestQuota?.kuotaFeedbackDasar ?? 3;
   const aiLeft = Math.max(0, aiMax - (latestQuota?.kuotaFeedbackPakai ?? 0));
 
+  const toIsoString = (value: Date | string | null | undefined): string | null => {
+    if (!value) return null;
+    if (typeof value === "string") return value;
+    return value.toISOString();
+  };
+
   // Consent aktif ditentukan baris TERBARU per tipe (waktu efektif:
   // revokedAt untuk pencabutan, selain itu grantedAt), sama seperti
   // gerbang consent di server (lib/consent.ts). Baris lama yang
   // GRANTED tidak menutupi pencabutan yang lebih baru.
-  const consentTerbaru = new Map<string, { granted: boolean; waktu: number }>();
+  const consentTerbaru = new Map<
+    string,
+    {
+      granted: boolean;
+      docVersion: string;
+      grantedAt: string | null;
+      revokedAt: string | null;
+      updatedAt: string | null;
+      waktu: number;
+    }
+  >();
   for (const c of publicUser.consents ?? []) {
-    const waktu = new Date(c.revokedAt ?? c.grantedAt).getTime();
+    const isGranted = c.status === "GRANTED";
+    const waktuEfektif = isGranted
+      ? c.grantedAt
+      : (c.revokedAt ?? c.grantedAt);
+    const waktu = new Date(waktuEfektif).getTime();
     const sebelumnya = consentTerbaru.get(c.consentType);
     if (!sebelumnya || waktu >= sebelumnya.waktu) {
       consentTerbaru.set(c.consentType, {
-        granted: c.status === "GRANTED",
+        granted: isGranted,
+        docVersion: c.docVersion || "v1.4",
+        grantedAt: isGranted ? toIsoString(c.grantedAt) : null,
+        revokedAt: isGranted ? null : toIsoString(waktuEfektif),
+        updatedAt: toIsoString(waktuEfektif),
         waktu,
       });
     }
   }
-  const consentMap = new Map(
-    [...consentTerbaru.entries()].map(([tipe, nilai]) => [tipe, nilai.granted])
-  );
+
+  const fallbackDetail = (
+    key: ConsentTypeKey,
+    granted: boolean
+  ): ConsentDetailState => {
+    const found = consentTerbaru.get(key);
+    if (found) {
+      return {
+        granted: found.granted,
+        docVersion: found.docVersion,
+        grantedAt: found.grantedAt,
+        revokedAt: found.revokedAt,
+        updatedAt: found.updatedAt,
+      };
+    }
+    return fallback.consentDetails?.[key] ?? {
+      granted,
+      docVersion: "v1.4",
+      grantedAt: null,
+      revokedAt: null,
+      updatedAt: null,
+    };
+  };
+
+  const termsGranted =
+    consentTerbaru.get("TERMS_PRIVACY")?.granted ?? fallback.consents.terms;
+  const voiceGranted =
+    consentTerbaru.get("VOICE_RECORDING")?.granted ?? fallback.consents.voice;
+  const aiGranted =
+    consentTerbaru.get("THIRD_PARTY_AI")?.granted ?? fallback.consents.ai;
+
+  const confidenceLogs: SelfConfidenceEntry[] = (
+    publicUser.confidenceLogs ?? []
+  ).map((log) => ({
+    id: log.id,
+    nilai: log.nilai,
+    konteks: log.konteks,
+    tanggal: toIsoString(log.tanggal) ?? "",
+  }));
 
   return {
     nama: publicUser.nama || fallback.nama,
+    email: publicUser.email || fallback.email || "",
     status: publicUser.statusPengguna || fallback.status,
     goals: (publicUser.tujuanUtama ?? fallback.goals).slice(0, 2),
     birthYear: publicUser.tahunLahir || fallback.birthYear,
@@ -90,14 +154,20 @@ export function mapStudentDataToUserProfile(
     confidenceCurrent:
       publicUser.confidenceLogs?.[publicUser.confidenceLogs.length - 1]?.nilai ??
       fallback.confidenceCurrent,
+    confidenceLogs,
     sessionsLeft,
     sessionsMax,
     aiLeft,
     aiMax,
     consents: {
-      terms: consentMap.get("TERMS_PRIVACY") ?? fallback.consents.terms,
-      voice: consentMap.get("VOICE_RECORDING") ?? fallback.consents.voice,
-      ai: consentMap.get("THIRD_PARTY_AI") ?? fallback.consents.ai,
+      terms: termsGranted,
+      voice: voiceGranted,
+      ai: aiGranted,
+    },
+    consentDetails: {
+      TERMS_PRIVACY: fallbackDetail("TERMS_PRIVACY", termsGranted),
+      VOICE_RECORDING: fallbackDetail("VOICE_RECORDING", voiceGranted),
+      THIRD_PARTY_AI: fallbackDetail("THIRD_PARTY_AI", aiGranted),
     },
   };
 }

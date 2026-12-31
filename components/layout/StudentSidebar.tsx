@@ -3,19 +3,29 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Clock, Home, LogOut, Map, Mic, TrendingUp, UserCog } from "lucide-react";
+import {
+  BookOpen,
+  Clock,
+  Home,
+  LogOut,
+  Mic,
+  ShieldCheck,
+  TrendingUp,
+} from "lucide-react";
 import type { UserProfileState } from "@/types";
 
 interface StudentSidebarProps {
   user: UserProfileState;
   completedLessonsCount: number;
   totalLessonsCount: number;
+  onNavigate?: () => void;
 }
 
 export function StudentSidebar({
   user,
   completedLessonsCount,
   totalLessonsCount,
+  onNavigate,
 }: StudentSidebarProps) {
   const pathname = usePathname();
   const router = useRouter();
@@ -43,7 +53,7 @@ export function StudentSidebar({
       }
     } catch {
       setLogoutError(
-        "Gagal keluar. Kamu masih masuk; periksa koneksi lalu coba lagi."
+        "Gagal keluar. Anda masih masuk; periksa koneksi lalu coba lagi."
       );
       setLoggingOut(false);
       return;
@@ -52,178 +62,208 @@ export function StudentSidebar({
     router.refresh();
   }
 
-  const isHomeActive = pathname === "/" || pathname.startsWith("/dashboard");
-  const isMateriActive = pathname.startsWith("/materi");
-  const isLatihanActive = pathname.startsWith("/latihan");
-  const isRiwayatActive = pathname.startsWith("/riwayat");
-  const isProfilActive = pathname.startsWith("/profil");
+  const navItems = [
+    {
+      href: "/dashboard",
+      label: "Home",
+      icon: Home,
+      active: pathname === "/" || pathname.startsWith("/dashboard"),
+      badge: null as string | null,
+    },
+    {
+      href: "/materi",
+      label: "Roadmap Belajar",
+      icon: BookOpen,
+      active: pathname.startsWith("/materi"),
+      badge:
+        totalLessonsCount > 0
+          ? `${completedLessonsCount}/${totalLessonsCount}`
+          : null,
+    },
+    {
+      href: "/latihan",
+      label: "Communication Test",
+      icon: Mic,
+      active: pathname.startsWith("/latihan"),
+      badge:
+        user.sessionsMax > 0
+          ? `${user.sessionsLeft}/${user.sessionsMax}`
+          : null,
+    },
+    {
+      href: "/riwayat",
+      label: "Retest & Progress",
+      icon: TrendingUp,
+      active: pathname.startsWith("/riwayat"),
+      badge: null as string | null,
+    },
+    {
+      href: "/profil",
+      label: "Profil & Privasi",
+      icon: ShieldCheck,
+      active: pathname.startsWith("/profil"),
+      badge: null as string | null,
+    },
+  ];
+
+  const sessionsPercent =
+    user.sessionsMax > 0
+      ? Math.min(100, Math.max(0, (user.sessionsLeft / user.sessionsMax) * 100))
+      : 0;
+  const aiPercent =
+    user.aiMax > 0
+      ? Math.min(100, Math.max(0, (user.aiLeft / user.aiMax) * 100))
+      : 0;
 
   return (
-    <aside className="flex flex-col w-full lg:w-72 shrink-0 gap-4 lg:gap-5 lg:sticky lg:top-[76px] lg:self-start lg:max-h-[calc(100vh-88px)] lg:overflow-y-auto">
-      <div className="card-tampil p-4 sm:p-5 flex flex-col gap-3.5 sm:gap-4">
-        <div className="flex items-center justify-between gap-3 pb-3 sm:pb-4 border-b border-slate-200">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-tampil-primary-grad text-white flex items-center justify-center font-bold text-base sm:text-lg shadow-sm shrink-0">
+    <aside className="relative flex w-full shrink-0 flex-col overflow-hidden rounded-2xl bg-gradient-to-b from-[#0F172A] via-[#121936] to-[#1A1B41] text-white shadow-[0_12px_32px_rgba(15,23,42,0.28)] lg:sticky lg:top-0 lg:h-screen lg:w-72 lg:rounded-none">
+      {/* Aksen cahaya lembut di sudut bawah sidebar */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-20 -left-16 size-56 rounded-full bg-[#4F46E5]/30 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-10 right-0 size-40 rounded-full bg-[#8B5CF6]/20 blur-2xl"
+      />
+
+      <div className="relative z-10 flex h-full flex-col gap-5 p-4 sm:p-5 lg:overflow-y-auto">
+        {/* Brand TAMPIL (Desktop) */}
+        <Link
+          href="/dashboard"
+          onClick={onNavigate}
+          className="hidden items-center gap-3 px-1 pb-2 lg:flex"
+        >
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#4F46E5] via-[#6366F1] to-[#8B5CF6] text-lg font-extrabold tracking-tight text-white shadow-[0_6px_18px_rgba(79,70,229,0.45)]">
+            T
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-base font-extrabold tracking-tight text-white">
+              TAMPIL
+            </p>
+            <p className="truncate text-[11px] font-medium text-indigo-200/75">
+              AI Communication Coach
+            </p>
+          </div>
+        </Link>
+
+        {/* Ringkasan profil singkat di mobile */}
+        <div className="flex items-center justify-between gap-3 border-b border-white/10 pb-3.5 lg:hidden">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#4F46E5] to-[#8B5CF6] text-sm font-extrabold text-white shadow-sm">
               {initial}
             </div>
             <div className="min-w-0">
-              <h2 className="font-bold text-sm text-slate-900 truncate">
+              <h2 className="truncate text-sm font-bold text-white">
                 {displayName}
               </h2>
-              <p className="text-xs text-slate-500 truncate">
+              <p className="truncate text-xs text-slate-300/80">
                 {profileSubtitle}
               </p>
             </div>
           </div>
+        </div>
 
+        {/* Navigasi Utama */}
+        <nav className="flex flex-col gap-1.5" aria-label="Navigasi Utama">
+          {navItems.map(({ href, label, icon: Icon, active, badge }) => (
+            <Link
+              key={href}
+              href={href}
+              onClick={onNavigate}
+              aria-current={active ? "page" : undefined}
+              className={`group flex min-h-11 items-center justify-between gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${
+                active
+                  ? "bg-gradient-to-r from-[#4F46E5] via-[#6366F1] to-[#7C3AED] text-white shadow-[0_8px_20px_rgba(79,70,229,0.4)]"
+                  : "text-slate-300 hover:bg-white/10 hover:text-white"
+              }`}
+            >
+              <span className="flex min-w-0 items-center gap-3">
+                <Icon
+                  className={`size-[18px] shrink-0 transition ${
+                    active
+                      ? "text-white"
+                      : "text-indigo-200/75 group-hover:text-white"
+                  }`}
+                  aria-hidden="true"
+                />
+                <span className="truncate">{label}</span>
+              </span>
+
+              {badge ? (
+                <span
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
+                    active
+                      ? "bg-white/20 text-white"
+                      : "bg-indigo-500/20 text-indigo-200"
+                  }`}
+                >
+                  {badge}
+                </span>
+              ) : null}
+            </Link>
+          ))}
+        </nav>
+
+        <div className="border-t border-white/10 pt-3">
           <button
             type="button"
             onClick={handleLogout}
             disabled={loggingOut}
-            className="lg:hidden inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 transition disabled:opacity-60 shrink-0"
+            className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-slate-300 transition hover:bg-rose-500/15 hover:text-rose-200 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <LogOut className="w-4 h-4" />
+            <LogOut className="size-[18px] shrink-0" aria-hidden="true" />
             <span>{loggingOut ? "Keluar…" : "Keluar"}</span>
           </button>
+          {logoutError ? (
+            <p
+              role="alert"
+              className="mt-1.5 px-3.5 text-xs font-semibold text-rose-300"
+            >
+              {logoutError}
+            </p>
+          ) : null}
         </div>
 
-        <nav
-          className="flex flex-row lg:flex-col gap-1.5 overflow-x-auto pb-1 lg:pb-0"
-          aria-label="Navigasi Utama"
-        >
-          <Link
-            href="/dashboard"
-            className={`flex items-center gap-2.5 lg:gap-3 px-3.5 lg:px-4 py-2.5 lg:py-3 rounded-2xl font-semibold text-xs sm:text-sm whitespace-nowrap shrink-0 transition ${
-              isHomeActive
-                ? "bg-indigo-600 text-white shadow-sm"
-                : "text-slate-700 hover:bg-indigo-50"
-            }`}
-          >
-            <Home className="w-4 h-4 lg:w-5 lg:h-5" />
-            <span>Home</span>
-          </Link>
-          <Link
-            href="/materi"
-            className={`flex items-center justify-between gap-2 px-3.5 lg:px-4 py-2.5 lg:py-3 rounded-2xl font-semibold text-xs sm:text-sm whitespace-nowrap shrink-0 transition ${
-              isMateriActive
-                ? "bg-indigo-600 text-white shadow-sm"
-                : "text-slate-700 hover:bg-indigo-50"
-            }`}
-          >
-            <div className="flex items-center gap-2.5 lg:gap-3">
-              <span>Roadmap Belajar</span>
-            </div>
-            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
-              {completedLessonsCount}/{totalLessonsCount}
+        {/* Ringkasan Kuota Harian (Desktop Sidebar) */}
+        <div className="mt-auto hidden flex-col gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-xs lg:flex">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-200/80">
+              Kuota Harian
             </span>
-          </Link>
-          <Link
-            href="/latihan"
-            className={`flex items-center justify-between gap-2 px-3.5 lg:px-4 py-2.5 lg:py-3 rounded-2xl font-semibold text-xs sm:text-sm whitespace-nowrap shrink-0 transition ${
-              isLatihanActive
-                ? "bg-indigo-600 text-white shadow-sm"
-                : "text-slate-700 hover:bg-indigo-50"
-            }`}
-          >
-            <div className="flex items-center gap-2.5 lg:gap-3">
-              <Mic className="w-4 h-4 lg:w-5 lg:h-5" />
-              <span>Communication Test</span>
-            </div>
-            <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
-              {user.sessionsLeft}/{user.sessionsMax}
-            </span>
-          </Link>
-          <Link
-            href="/riwayat"
-            className={`flex items-center justify-between gap-2 px-3.5 lg:px-4 py-2.5 lg:py-3 rounded-2xl font-semibold text-xs sm:text-sm whitespace-nowrap shrink-0 transition ${
-              isRiwayatActive
-                ? "bg-indigo-600 text-white shadow-sm"
-                : "text-slate-700 hover:bg-indigo-50"
-            }`}
-          >
-            <div className="flex items-center gap-2.5 lg:gap-3">
-              <TrendingUp className="w-4 h-4 lg:w-5 lg:h-5" />
-              <span>Retest &amp; Progress</span>
-            </div>
-            <span className="w-2.5 h-2.5 rounded-full bg-cyan-500"></span>
-          </Link>
-          <Link
-            href="/profil"
-            className={`flex items-center gap-2.5 lg:gap-3 px-3.5 lg:px-4 py-2.5 lg:py-3 rounded-2xl font-semibold text-xs sm:text-sm whitespace-nowrap shrink-0 transition ${
-              isProfilActive
-                ? "bg-indigo-600 text-white shadow-sm"
-                : "text-slate-700 hover:bg-indigo-50"
-            }`}
-          >
-            <UserCog className="w-4 h-4 lg:w-5 lg:h-5" />
-            <span>Profil &amp; Privasi</span>
-          </Link>
-        </nav>
-
-        <button
-          type="button"
-          onClick={handleLogout}
-          disabled={loggingOut}
-          className="hidden lg:flex w-full items-center gap-3 rounded-2xl border-t border-slate-200 px-4 py-3 pt-4 text-sm font-semibold text-rose-600 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          <LogOut className="w-5 h-5" />
-          <span>{loggingOut ? "Keluar…" : "Keluar"}</span>
-        </button>
-        {logoutError && (
-          <p role="alert" className="px-4 text-xs font-semibold text-rose-600">
-            {logoutError}
-          </p>
-        )}
-      </div>
-
-      {/* Daily Quota Card (Desktop Sidebar) */}
-      <div className="hidden lg:flex card-tampil p-5 flex-col gap-3.5">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-            Kuota Harian
-          </span>
-          <span className="text-[11px] font-medium text-slate-500 flex items-center gap-1">
-            <Clock className="w-3 h-3" /> Reset 01:00 WIB
-          </span>
-        </div>
-
-        <div>
-          <div className="flex justify-between text-xs font-semibold mb-1">
-            <span>Sesi Latihan Rekam</span>
-            <span className="text-indigo-600">
-              Sisa {user.sessionsLeft} dari {user.sessionsMax}
+            <span className="flex items-center gap-1 text-[10px] font-medium text-slate-300/80">
+              <Clock className="size-3" aria-hidden="true" /> Reset 01:00 WIB
             </span>
           </div>
-          <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-indigo-600 rounded-full transition-all"
-              style={{
-                width: `${
-                  user.sessionsMax > 0
-                    ? (user.sessionsLeft / user.sessionsMax) * 100
-                    : 0
-                }%`,
-              }}
-            ></div>
-          </div>
-        </div>
 
-        <div>
-          <div className="flex justify-between text-xs font-semibold mb-1">
-            <span>Feedback Analisis AI</span>
-            <span className="text-purple-600">
-              Sisa {user.aiLeft} dari {user.aiMax}
-            </span>
+          <div>
+            <div className="mb-1 flex justify-between text-[11px] font-semibold">
+              <span className="text-slate-200">Sesi Latihan Rekam</span>
+              <span className="tabular-nums text-indigo-200">
+                {user.sessionsLeft}/{user.sessionsMax}
+              </span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#4F46E5] to-[#06B6D4] transition-all"
+                style={{ width: `${sessionsPercent}%` }}
+              />
+            </div>
           </div>
-          <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-purple-600 rounded-full transition-all"
-              style={{
-                width: `${
-                  user.aiMax > 0 ? (user.aiLeft / user.aiMax) * 100 : 0
-                }%`,
-              }}
-            ></div>
+
+          <div>
+            <div className="mb-1 flex justify-between text-[11px] font-semibold">
+              <span className="text-slate-200">Feedback Analisis AI</span>
+              <span className="tabular-nums text-purple-200">
+                {user.aiLeft}/{user.aiMax}
+              </span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#6366F1] transition-all"
+                style={{ width: `${aiPercent}%` }}
+              />
+            </div>
           </div>
         </div>
       </div>

@@ -1,9 +1,9 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { StudentShell } from "@/components/layout/StudentShell";
 import { getSessionUser } from "@/lib/auth";
 
-export default async function StudentLayout({
+async function AuthenticatedStudentShell({
   children,
 }: {
   children: ReactNode;
@@ -13,4 +13,16 @@ export default async function StudentLayout({
     redirect("/login");
   }
   return <StudentShell>{children}</StudentShell>;
+}
+
+export default function StudentLayout({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  return (
+    <Suspense fallback={null}>
+      <AuthenticatedStudentShell>{children}</AuthenticatedStudentShell>
+    </Suspense>
+  );
 }

@@ -2,7 +2,7 @@
 
 import type { RefObject } from "react";
 import Link from "next/link";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, CheckCircle2, Mic, Sparkles } from "lucide-react";
 import type {
   CalculatedResult,
   CaseStudy,
@@ -98,10 +98,51 @@ export function CommunicationTestTab({
   const tampilkanPeringatanConsent = !isLoadingStudent && !consentLatihanAktif;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      {/* Hero Banner Communication Test */}
+      <section className="relative overflow-hidden rounded-[22px] bg-gradient-to-r from-[#4F46E5] via-[#6366F1] to-[#8B5CF6] p-6 text-white shadow-[0_14px_36px_rgba(79,70,229,0.28)] sm:p-8">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-12 -top-12 size-56 rounded-full bg-white/15 blur-3xl"
+        />
+        <div className="relative z-10 flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
+          <div className="max-w-xl space-y-3">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1 text-xs font-semibold text-white backdrop-blur-md">
+              <CheckCircle2
+                className="size-3.5 text-cyan-300"
+                aria-hidden="true"
+              />
+              <span>Communication Test</span>
+            </span>
+            <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+              Uji Kemampuan Komunikasi Anda!
+            </h1>
+            <p className="text-sm leading-relaxed text-indigo-100">
+              Ikuti tes komunikasi untuk mengetahui level kemampuan Anda dan
+              dapatkan rekomendasi belajar yang lebih tepat.
+            </p>
+          </div>
+
+          <div className="hidden shrink-0 flex-col items-end gap-2.5 lg:flex">
+            <div className="rounded-2xl border border-white/25 bg-white/15 px-4 py-3 text-right backdrop-blur-md">
+              <p className="text-xs font-bold text-white">Tes sekarang,</p>
+              <p className="text-xs font-medium text-indigo-100">
+                ukur progres Anda!
+              </p>
+            </div>
+            <div className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold text-indigo-50">
+              <Mic className="size-3.5 text-cyan-300" aria-hidden="true" />
+              <span>
+                Sisa kuota: {user.sessionsLeft}/{user.sessionsMax}
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {tampilkanPeringatanConsent && (
-        <div className="flex items-start gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs sm:text-sm text-amber-900">
-          <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
+        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 sm:text-sm">
+          <AlertCircle className="mt-0.5 size-5 shrink-0" />
           <div className="space-y-1">
             <p className="font-bold">Persetujuan latihan belum aktif</p>
             <p>
@@ -121,20 +162,30 @@ export function CommunicationTestTab({
           </div>
         </div>
       )}
+
       {/* STEP INDICATOR */}
-      <div className="grid grid-cols-4 gap-2 bg-white p-2 rounded-2xl border border-slate-200 text-center text-xs font-bold">
-        {STEP_LABELS.map((item) => (
-          <div
-            key={item.step}
-            className={`p-2 rounded-xl ${
-              testStep === item.step
-                ? "bg-indigo-600 text-white"
-                : "text-slate-600"
-            }`}
-          >
-            {item.label}
-          </div>
-        ))}
+      <div className="grid grid-cols-2 gap-2 rounded-[20px] border border-slate-200/80 bg-white p-2 shadow-[0_8px_24px_rgba(79,70,229,0.06)] sm:grid-cols-4">
+        {STEP_LABELS.map((item) => {
+          const isActive = testStep === item.step;
+          const isDone = testStep > item.step;
+          return (
+            <div
+              key={item.step}
+              className={`flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-center text-xs font-bold transition ${
+                isActive
+                  ? "bg-gradient-to-r from-[#4F46E5] to-[#8B5CF6] text-white shadow-sm"
+                  : isDone
+                    ? "bg-emerald-50 text-emerald-700"
+                    : "text-slate-600"
+              }`}
+            >
+              {isDone ? (
+                <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
+              ) : null}
+              <span className="truncate">{item.label}</span>
+            </div>
+          );
+        })}
       </div>
 
       {/* STEP 1: PILIH KASUS STUDI */}
